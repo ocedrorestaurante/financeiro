@@ -331,7 +331,34 @@ function formDespDeLeitura(d,origem){
   if(d.codigo) f.codigo=String(d.codigo).trim();
   f.avisos=(d.avisos||[]).map(String);
   if(!/^\d{4}-\d{2}$/.test(d.referencia||'')){ var v0=f.parcelas[0]&&f.parcelas[0].vencimento; if(v0) f.competencia=v0.slice(0,7); }
+  if(/^holerites|^rescisao/.test(d.tipo_documento||'')) ajustarFolha(f,d);
   return f;
+}
+// Holerites: o total é o líquido dos funcionários; o pagamento é no 5º dia útil do mês seguinte (mensal)
+var FERIADOS=['01-01','04-21','05-01','09-07','10-12','11-02','11-15','11-20','12-25'];
+function pascoa(y){ var a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mes=Math.floor((h+l-7*m+114)/31),dia=((h+l-7*m+114)%31)+1; return new Date(y,mes-1,dia); }
+function quintoDiaUtil(ym){
+  var p=ym.split('-').map(Number), d=new Date(p[0],p[1]-1,1), n=0, sexta=pascoa(p[0]); sexta.setDate(sexta.getDate()-2);
+  while(true){
+    var md=pad(d.getMonth()+1)+'-'+pad(d.getDate()), feriado=FERIADOS.indexOf(md)>=0||(d.getMonth()===sexta.getMonth()&&d.getDate()===sexta.getDate());
+    if(d.getDay()!==0&&!feriado){ n++; if(n===5) return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+    d.setDate(d.getDate()+1);
+  }
+}
+function ajustarFolha(f,d){
+  var tipo=d.tipo_documento, ref=/^\d{4}-\d{2}$/.test(d.referencia||'')?d.referencia:f.competencia;
+  var catId=tipo==='holerites_mensal'?'salarios':'ferias_13';
+  if(state.catById[catId]) f.categoria_id=catId;
+  f.competencia=ref; f.fornecedor=''; f.cnpj='';
+  var venc;
+  if(tipo==='holerites_mensal') venc=quintoDiaUtil(addMeses(ref+'-01',1).slice(0,7));
+  else if(tipo==='holerites_13') venc=/2/.test(d.descricao||'')?ref.slice(0,4)+'-12-20':ref.slice(0,4)+'-11-30';
+  else venc=(d.data_emissao&&/^\d{4}-\d{2}-\d{2}$/.test(d.data_emissao))?d.data_emissao:ref+'-28';
+  f.forma='transferencia';
+  f.parcelas=[{vencimento:venc,valor:f.valor_total,pago:venc<hoje()}]; f.editadas=true;
+  var mp=ref.split('-');
+  f.descricao=(d.descricao||'Folha de pagamento')+' '+mp[1]+'/'+mp[0]+(d.pessoas?' ('+Math.round(d.pessoas)+' pessoas, líquido)':' (líquido)');
+  f.avisos.unshift(tipo==='holerites_mensal'?'Holerites: lancei o líquido a pagar aos funcionários no 5º dia útil ('+dataBR(venc)+'). O INSS e o FGTS entram pelas guias, lançadas à parte.':'Holerites: lancei o líquido a pagar aos funcionários. O INSS e o FGTS entram pelas guias, lançadas à parte.');
 }
 function formDespDeRegistro(d){
   var f=novoFormDesp(), ps=parcOrd(d);
