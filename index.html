@@ -248,7 +248,7 @@ button.banner{display:block;width:100%;border:none;text-align:left;cursor:pointe
 .pn-vazio{color:var(--ink-dim);font-size:.88rem;padding:18px 0;text-align:center;}
 
 .pn-shell{display:block;} .pn-side{display:none;}
-@media (min-width:1100px){
+@media (min-width:900px){
  .pn-shell{display:grid;grid-template-columns:220px 1fr;min-height:100vh;}
  .pn-side{display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh;padding:18px 12px;border-right:1px solid var(--line);background:var(--bg-raised);}
  .pn-side .brand{padding:0 8px 18px;}
@@ -295,7 +295,7 @@ html[data-tema=dark] .hm1{fill:#1757ac;background:#1757ac;} html[data-tema=dark]
 .pn-tbl tr.alta td{background:var(--danger-soft);} .pn-tbl .dim,.pn-pe .dim{color:var(--ink-dim);font-size:.78rem;} .pn-pn{font-weight:600;}
 .pn-var{display:inline-flex;gap:4px;align-items:center;font-weight:700;font-size:.82rem;} .pn-var.up{color:var(--danger);} .pn-var.dn{color:var(--ok);} .pn-var.eq{color:var(--ink-dim);font-weight:500;}
 .pn-spark{width:110px;height:28px;display:block;} .pn-spark polyline{fill:none;stroke:var(--primary);stroke-width:2;stroke-linejoin:round;} .pn-spark circle{fill:var(--primary);stroke:var(--surface);stroke-width:2;}
-@media (min-width:1100px){
+@media (min-width:900px){
  .pn-main .head .brand-row{display:none;}
  .pn-main [data-a=voltar-rel],.pn-main [data-a=voltar-fluxo],.pn-main [data-a=voltar-painel]{display:none;}
  .pn-main .head-in,.pn-main .wrap:not(.pn-wrap){max-width:860px;}
@@ -303,6 +303,21 @@ html[data-tema=dark] .hm1{fill:#1757ac;background:#1757ac;} html[data-tema=dark]
  .pn-main .fab{left:220px;}
 }
 @media (max-width:600px){.pn-kv{font-size:1.15rem;}.pn-ring{width:40px;height:40px;}.pn-kpi{padding:12px;}.pn-kpi>div{min-width:0;}.pn-st{font-size:.68rem;padding:2px 6px;}}
+.pg-bar{display:none;}
+@media (min-width:900px){
+ .pn-main .pg-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+ .pn-main .pg-bar h2{font-size:1.15rem;color:var(--primary-strong);}
+ .pn-main .pg-bar .btn{width:auto;padding:9px 16px;min-height:38px;}
+ .pn-main .fab{display:none;}
+ .pn-main .head-in,.pn-main .wrap:not(.pn-wrap){max-width:1060px;}
+ .pn-main .wrap:not(.pn-wrap){padding-bottom:40px;}
+ .pn-main .segmented{display:none;}
+ .pn-main .sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;background:none;border:0;padding:0;}
+ .pn-main .sum>div{display:block;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px;}
+ .pn-main .sum>div:last-child{border-bottom:1px solid var(--line);}
+ .pn-main .sum .v{font-family:var(--font-display);font-size:clamp(1.05rem,1.6vw,1.35rem);color:var(--primary-strong);margin-top:4px;}
+ .pn-main .month-row h2{font-size:1.25rem;}
+}
 </style>
 </head>
 <body>
@@ -1900,7 +1915,7 @@ function pnPrecos(p){
     '<p class="hint">Preço por unidade do estoque quando o produto está ligado ao estoque; senão, pela unidade que vem na nota. Variação compara com a compra anterior; em vermelho, alta de mais de 5%.</p></section>';
 }
 var VIEWS_LATERAL=['painel','lista','relatorio','fluxo','vinculos','fixas','conferir'];
-function comLateral(){ return (window.innerWidth||0)>=1100&&VIEWS_LATERAL.indexOf(state.view)>=0; }
+function comLateral(){ return (window.innerWidth||0)>=900&&VIEWS_LATERAL.indexOf(state.view)>=0; }
 function pnLateral(){
   var atual=state.view==='lista'||state.view==='conferir'?'tab:'+state.tab:state.view==='fixas'?'tab:despesas':state.view;
   var it=[['painel','Painel'],['relatorio','Relatório'],['fluxo','Fluxo de caixa'],['tab:pagamentos','Pagamentos'],['tab:entradas','Entradas (notas)'],['tab:despesas','Despesas'],['tab:caixa','Caixa'],['vinculos','Estoque']];
@@ -2036,6 +2051,7 @@ function telaLogin(){
 function cabecalho(){
   var p=state.month.split('-');
   return '<header class="head"><div class="head-in"><div class="brand-row"><div class="brand">'+I.leaf+'<div><h1>O Cedro</h1><div class="sub">Financeiro</div></div></div><div><button class="link-btn" data-a="painel">Painel</button><button class="link-btn" data-a="relatorio">Relatório</button><button class="link-btn" data-a="fluxo">Fluxo</button><button class="link-btn" data-a="vinculos">Estoque</button><button class="link-btn" data-a="sair">Sair</button></div></div>'+
+    '<div class="pg-bar"><h2>'+({pagamentos:'Pagamentos',entradas:'Entradas (notas)',despesas:'Despesas',caixa:'Caixa'}[state.tab]||'')+'</h2>'+(state.tab==='caixa'?'<button class="btn btn-primary" data-a="nova-caixa">'+I.plus+'Lançar caixa</button>':state.tab==='despesas'?'<button class="btn btn-primary" data-a="nova-desp">'+I.plus+'Nova despesa</button>':'<button class="btn btn-primary" data-a="nova">'+I.plus+'Nova nota</button>')+'</div>'+
     '<div class="month-row"><button class="icon-btn" data-a="mes" data-d="-1" aria-label="Mês anterior">'+I.left+'</button><h2>'+(function(m){return m[0].toUpperCase()+m.slice(1);})(MESES[Number(p[1])-1])+' de '+p[0]+'</h2><button class="icon-btn" data-a="mes" data-d="1" aria-label="Próximo mês">'+I.right+'</button></div></div></header>';
 }
 function telaLista(){
@@ -2430,7 +2446,7 @@ document.addEventListener('submit',async function(ev){
     err.hidden=false; b.disabled=false; b.textContent='Entrar';
   }
 });
-var ultLat=null; window.addEventListener('resize',function(){ var c=(window.innerWidth||0)>=1100; if(ultLat!==null&&c!==ultLat&&state.auth==='ok') render(); ultLat=c; });
+var ultLat=null; window.addEventListener('resize',function(){ var c=(window.innerWidth||0)>=900; if(ultLat!==null&&c!==ultLat&&state.auth==='ok') render(); ultLat=c; });
 document.addEventListener('visibilitychange',function(){
   if(!document.hidden&&state.auth==='ok'&&(state.view==='lista'||state.view==='conferir'||state.view==='fixas')) carregar(true);
 });
@@ -2467,7 +2483,7 @@ async function entrou(){
     }else state.auth=r.data===true?'ok':'denied';
   }catch(e){ console.error(e); state.auth='error'; }
   render();
-  if(state.auth==='ok'){ if((window.innerWidth||0)>=1100){ state.view='painel'; carregarPainel(); } carregar(); carregarEstoque(); }
+  if(state.auth==='ok'){ if((window.innerWidth||0)>=900){ state.view='painel'; carregarPainel(); } carregar(); carregarEstoque(); }
 }
 function saiu(){ limparArquivos(); state.auth='signed-out'; state.form=null; state.detalhe=null; state.view='lista'; state.notas=[]; state.parcelas=[]; state.vencidas=[]; state.aConferir=[]; state.despesas=[]; state.despParcelas=[]; state.despVencidas=[]; state.recorrentes=[]; state.despDet=null; state.fixa=null; state.despOk=null; state.picker=null; state.caixaOk=null; state.caixa=[]; state.caixaAConf=[]; state.formas=[]; state.caixaCfg=null; state.estoque={itens:[],byId:{},vinculos:{},ok:false,carregando:false}; render(); }
 function iniciar(){
