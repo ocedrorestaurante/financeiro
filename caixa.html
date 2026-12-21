@@ -65,6 +65,10 @@ button,input{font:inherit;color:inherit;}
 .spin{width:34px;height:34px;border-radius:50%;border:3px solid var(--line-strong);border-top-color:var(--primary);margin:0 auto 14px;animation:spin 1s linear infinite;}
 @keyframes spin{to{transform:rotate(360deg);}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none;}}
+.sec-t{font-family:'Fraunces',Georgia,serif;font-size:1rem;color:var(--primary-strong);margin:20px 0 10px;}
+.chips{display:flex;gap:8px;margin-bottom:14px;}
+.chip{appearance:none;border:1px solid var(--line-strong);background:var(--surface);padding:9px 16px;border-radius:999px;font-weight:600;cursor:pointer;min-height:42px;}
+.chip.active{background:var(--primary);border-color:var(--primary);color:var(--on-primary);}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
 </style>
 </head>
@@ -94,7 +98,8 @@ function money(v){ return (Number(v)||0).toLocaleString('pt-BR',{style:'currency
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
 
 var pinSalvo=''; try{ pinSalvo=localStorage.getItem(KEY_PIN)||''; }catch(e){}
-var st={tela:'form', data:dataPadrao(), pin:pinSalvo, lembrar:true, fotos:[], erro:'', res:null};
+var st={tela:'form', data:dataPadrao(), pin:pinSalvo, lembrar:true, fotos:[], erro:'', res:null, freela:'', freelaForma:'', freelaObs:''};
+function parseNum(v){ var s=String(v==null?'':v).trim().replace(/[R$\s]/g,''); if(!s) return NaN; if(s.indexOf(',')>=0) s=s.replace(/\./g,'').replace(',','.'); var n=Number(s); return isFinite(n)?n:NaN; }
 
 function comprimir(file){
   return new Promise(function(res,rej){
@@ -126,6 +131,7 @@ function render(){
     if(r.leu){
       h+='<div class="card"><div><span class="k">Total de vendas</span><span class="v">'+money(r.total)+'</span></div><div><span class="k">Pix</span><span class="v">'+money(r.pix)+'</span></div><div><span class="k">Débito</span><span class="v">'+money(r.debito)+'</span></div><div><span class="k">Crédito</span><span class="v">'+money(r.credito)+'</span></div><div><span class="k">Dinheiro</span><span class="v">'+money(r.dinheiro)+'</span></div>'+(r.pessoas!=null?'<div><span class="k">Pessoas</span><span class="v">'+esc(r.pessoas)+'</span></div>':'')+'</div>';
     }
+    if(r.freela) h+='<p class="hint" style="margin-bottom:14px">Freelancers: '+money(r.freela)+' informado.</p>';
     if(r.avisos&&r.avisos.length) h+='<div class="banner banner-warning"><b>A Ana vai ver estes avisos:</b><ul>'+r.avisos.map(function(a){return '<li>'+esc(a)+'</li>';}).join('')+'</ul></div>';
     h+='<p class="hint">Se algo saiu errado, é só enviar de novo o mesmo dia: o novo envio substitui o anterior.</p>';
     h+='<div class="foot"><div><button class="btn btn-ghost" data-a="outro">Enviar outro fechamento</button></div></div>';
@@ -141,6 +147,10 @@ function render(){
   if(st.fotos.length<MAX){
     h+='<div class="stack"><button class="btn '+(st.fotos.length?'btn-ghost':'btn-primary')+'" data-a="camera">'+CAM+(st.fotos.length?'Tirar mais uma foto':'Tirar foto')+'</button><button class="btn btn-ghost" data-a="colar">'+CLIP+'Colar print</button><button class="btn btn-ghost" data-a="galeria">'+IMG+'Escolher print da galeria</button></div>';
   }
+  h+='<div class="sec-t">Freelancers pagos hoje</div>';
+  h+='<div class="field"><label for="c-freela">Total pago (R$)</label><input id="c-freela" type="text" inputmode="decimal" placeholder="Deixe em branco se não teve" value="'+esc(st.freela)+'"></div>';
+  h+='<div class="chips"><button class="chip'+(st.freelaForma==='dinheiro'?' active':'')+'" data-a="ff" data-v="dinheiro">Dinheiro do caixa</button><button class="chip'+(st.freelaForma==='pix'?' active':'')+'" data-a="ff" data-v="pix">Pix</button></div>';
+  h+='<div class="field"><label for="c-freela-obs">Quem e quanto</label><input id="c-freela-obs" type="text" autocomplete="off" maxlength="300" placeholder="Ex.: João 150, Maria 150" value="'+esc(st.freelaObs)+'"></div>';
   h+='<p class="hint">Mande as mesmas imagens que vão para o grupo: o resumo do sistema, o resumo de caixa e a planilha da maquininha. Até '+MAX+' imagens. No computador, também dá para copiar o print e apertar Ctrl+V aqui.</p>';
   h+='<div class="foot"><div><button class="btn btn-primary" data-a="enviar"'+(st.fotos.length?'':' disabled')+'>Enviar fechamento</button></div></div>';
   document.getElementById('app').innerHTML=h;
@@ -164,13 +174,19 @@ async function enviar(){
   st.erro='';
   if(!/^\d{4,8}$/.test(st.pin)){ st.erro='Digite o código (só números).'; render(); return; }
   if(!/^\d{4}-\d{2}-\d{2}$/.test(st.data)){ st.erro='Escolha o dia do fechamento.'; render(); return; }
+  var fv=null;
+  if(String(st.freela).trim()){
+    fv=parseNum(st.freela);
+    if(isNaN(fv)||fv<=0){ st.erro='Confira o valor pago aos freelancers.'; render(); return; }
+    if(!st.freelaForma){ st.erro='Diga se os freelancers foram pagos em dinheiro ou pix.'; render(); return; }
+  }
   st.tela='enviando'; render();
   try{
     var arquivos=[];
     for(var i=0;i<st.fotos.length;i++) arquivos.push({tipo:'image/jpeg',base64:await paraBase64(st.fotos[i].blob)});
     var ctl=new AbortController(), t=setTimeout(function(){ ctl.abort(); },150000);
     var r=await fetch(SUPA_URL+'/functions/v1/ler-nota',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json',apikey:SUPA_KEY},
-      body:JSON.stringify({tipo:'caixa',pin:st.pin,data:st.data,arquivos:arquivos})});
+      body:JSON.stringify({tipo:'caixa',pin:st.pin,data:st.data,arquivos:arquivos,freela_valor:fv,freela_forma:fv?st.freelaForma:null,freela_obs:fv?st.freelaObs.trim():null})});
     clearTimeout(t);
     var corpo=null; try{ corpo=await r.json(); }catch(x){}
     if(!r.ok||!corpo||!corpo.ok){
@@ -181,7 +197,7 @@ async function enviar(){
     }
     try{ if(st.lembrar) localStorage.setItem(KEY_PIN,st.pin); else localStorage.removeItem(KEY_PIN); }catch(x){}
     st.fotos.forEach(function(f){ URL.revokeObjectURL(f.url); });
-    st.fotos=[]; st.res=corpo; st.tela='ok'; render(); window.scrollTo(0,0);
+    st.fotos=[]; st.freela=''; st.freelaForma=''; st.freelaObs=''; corpo.freela=fv; st.res=corpo; st.tela='ok'; render(); window.scrollTo(0,0);
   }catch(e){
     console.error(e);
     st.erro='Não foi possível enviar. Confira a internet e tente de novo.';
@@ -197,12 +213,15 @@ document.addEventListener('click',function(ev){
   else if(a==='tira'){ var f=st.fotos.splice(Number(el.getAttribute('data-i')),1)[0]; if(f) URL.revokeObjectURL(f.url); render(); }
   else if(a==='enviar') enviar();
   else if(a==='colar') colarBotao();
+  else if(a==='ff'){ st.freelaForma=el.getAttribute('data-v'); render(); }
   else if(a==='outro'){ st.tela='form'; st.res=null; st.erro=''; st.data=dataPadrao(); render(); }
 });
 document.addEventListener('input',function(ev){
   var t=ev.target;
   if(t.id==='c-data') st.data=t.value;
   else if(t.id==='c-pin') st.pin=t.value.replace(/\D/g,'');
+  else if(t.id==='c-freela') st.freela=t.value;
+  else if(t.id==='c-freela-obs') st.freelaObs=t.value;
 });
 document.addEventListener('change',function(ev){
   var t=ev.target;

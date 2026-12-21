@@ -1175,7 +1175,7 @@ function telaNovaCaixa(){
 }
 function novoFormCaixa(){
   var d=new Date(); if(d.getHours()<6) d.setDate(d.getDate()-1);
-  return {tipo:'caixa',id:null,data:d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),total:'',pix:'',debito:'',credito:'',dinheiro:'',outros:'',maq_pix:'',maq_debito:'',maq_credito:'',pessoas:'',comandas:'',obs:'',arquivos:[],avisos:[],status:'novo',origem:'manual',erros:[],itens:[],parcelas:[]};
+  return {tipo:'caixa',id:null,data:d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),total:'',pix:'',debito:'',credito:'',dinheiro:'',outros:'',maq_pix:'',maq_debito:'',maq_credito:'',pessoas:'',comandas:'',freela_valor:'',freela_forma:'',freela_obs:'',obs:'',arquivos:[],avisos:[],status:'novo',origem:'manual',erros:[],itens:[],parcelas:[]};
 }
 function formCaixaDeLeitura(d,origem){
   var f=novoFormCaixa();
@@ -1192,6 +1192,7 @@ function formCaixaDeRegistro(c){
   f.id=c.id; f.data=c.data; f.status=c.status; f.origem=c.origem; f.obs=c.obs||''; f.arquivos=c.arquivos||[]; f.avisos=c.status==='a_conferir'?(c.avisos||[]):[];
   ['total','pix','debito','credito','dinheiro','outros','maq_pix','maq_debito','maq_credito'].forEach(function(k){ f[k]=fmtMoneyInput(c[k]); });
   f.pessoas=c.pessoas!=null?String(c.pessoas):''; f.comandas=c.comandas!=null?String(c.comandas):'';
+  f.freela_valor=fmtMoneyInput(c.freela_valor); f.freela_forma=c.freela_forma||''; f.freela_obs=c.freela_obs||'';
   return f;
 }
 function abrirCaixaForm(f){ state.form=f; state.confirmDelete=false; state.view='form'; render(); window.scrollTo(0,0); }
@@ -1210,6 +1211,7 @@ function telaCaixaForm(){
   h+='<div class="sec"><div class="sec-title">Formas de pagamento (sistema)</div><div class="grid2">'+campoCx('pix','Pix',f)+campoCx('debito','Débito',f)+campoCx('credito','Crédito',f)+campoCx('dinheiro','Dinheiro',f)+campoCx('outros','Outros',f)+'</div></div>';
   h+='<div class="sec"><div class="sec-title">Planilha da maquininha</div><div class="grid2">'+campoCx('maq_debito','Débito',f)+campoCx('maq_credito','Crédito',f)+campoCx('maq_pix','Pix',f)+'</div><p class="hint" style="margin-top:0">Opcional. Serve para conferir se a maquininha bate com o sistema.</p></div>';
   h+='<div class="sec"><div class="sec-title">Movimento</div><div class="grid2">'+campoCx('pessoas','Pessoas',f,'type="text" inputmode="numeric"')+campoCx('comandas','Comandas',f,'type="text" inputmode="numeric"')+'</div>'+campoCx('obs','Observação',f,'type="text" autocomplete="off" placeholder="Ex.: evento, chuva, feriado"')+'</div>';
+  h+='<div class="sec"><div class="sec-title">Freelancers pagos no dia</div><div class="grid2">'+campoCx('freela_valor','Total pago (R$)',f)+'<div class="field"><label>Pago em</label><div class="chips">'+[['dinheiro','Dinheiro'],['pix','Pix']].map(function(x){ return '<button class="chip'+(f.freela_forma===x[0]?' active':'')+'" data-a="cx-ff" data-v="'+x[0]+'">'+x[1]+'</button>'; }).join('')+'</div></div></div>'+campoCx('freela_obs','Quem e quanto',f,'type="text" autocomplete="off" placeholder="Ex.: João 150, Maria 150"')+'<p class="hint" style="margin-top:0">Ao salvar, vira uma despesa paga em Pessoal &gt; Extras e freelancers, no dia do fechamento.</p></div>';
   h+='<div id="caixa-check" style="margin-top:6px"></div>';
   if(f.id) h+='<div class="sec">'+(state.confirmDelete?'<div class="confirm"><span class="grow">Excluir o fechamento de '+dataBR(f.data)+'?</span><button class="btn btn-ghost" data-a="del-nao">Não</button><button class="btn btn-danger" data-a="caixa-del-sim">Excluir</button></div>':'<button class="btn btn-danger btn-block" data-a="del">Excluir fechamento</button>')+'</div>';
   h+='</main><div class="sticky-save"><div><button class="btn btn-ghost" data-a="cancelar">Cancelar</button><button class="btn btn-primary grow" id="btn-salvar" data-a="caixa-salvar">Salvar</button></div></div>';
@@ -1237,6 +1239,7 @@ function validarCaixa(f){
     var v=f[x[0]]; if(String(v||'').trim()&&(isNaN(parseNum(v))||parseNum(v)<0)) e.push('Confira o valor de '+x[1]+'.');
   });
   ['pessoas','comandas'].forEach(function(k){ if(String(f[k]||'').trim()&&!/^\d+$/.test(String(f[k]).trim())) e.push('Confira o número de '+k+'.'); });
+  if(String(f.freela_valor||'').trim()){ var fv=parseNum(f.freela_valor); if(isNaN(fv)||fv<0) e.push('Confira o valor dos freelancers.'); else if(fv>0&&!f.freela_forma) e.push('Escolha se os freelancers foram pagos em dinheiro ou pix.'); }
   return e;
 }
 async function salvarCaixa(){
@@ -1254,9 +1257,12 @@ async function salvarCaixa(){
     var linha={data:f.data,total:n0(f.total),pix:n0(f.pix),debito:n0(f.debito),credito:n0(f.credito),dinheiro:n0(f.dinheiro),outros:n0(f.outros),
       maq_pix:nNull(f.maq_pix),maq_debito:nNull(f.maq_debito),maq_credito:nNull(f.maq_credito),
       pessoas:String(f.pessoas).trim()?parseInt(f.pessoas,10):null,comandas:String(f.comandas).trim()?parseInt(f.comandas,10):null,
+      freela_valor:nNull(f.freela_valor)||null,freela_forma:nNull(f.freela_valor)?f.freela_forma:null,freela_obs:nNull(f.freela_valor)?(f.freela_obs.trim()||null):null,
       obs:f.obs.trim(),arquivos:caminhos,avisos:[],status:'conferido',conferido_em:new Date().toISOString()};
     var r=f.id?await sb.from('fin_caixa').update(linha).eq('id',f.id):await sb.from('fin_caixa').insert(Object.assign({origem:f.origem},linha));
     if(r.error){ if(r.error.code==='23505'){ var e2=new Error('dup'); e2.dup=true; throw e2; } throw r.error; }
+    var cid=f.id||ok(await sb.from('fin_caixa').select('id').eq('data',f.data).single()).id;
+    await sincronizarFreela(cid,linha);
     limparArquivos();
     state.saving=false; state.form=null; state.view='lista'; state.tab='caixa'; state.month=f.data.slice(0,7);
     toast(f.status==='a_conferir'?'Fechamento confirmado.':'Fechamento salvo.');
@@ -1270,9 +1276,21 @@ async function salvarCaixa(){
     var b2=document.getElementById('form-erros'); if(b2) b2.scrollIntoView({block:'center'});
   }
 }
+// Freelancers do dia viram uma despesa paga (mesmo id do fechamento), em Pessoal > Extras e freelancers
+async function sincronizarFreela(id,c){
+  if(c.freela_valor>0){
+    var desp={id:id,descricao:'Freelancers '+diaBR(c.data),fornecedor:'',cnpj:'',categoria_id:'extras',competencia:c.data.slice(0,7)+'-01',data:c.data,valor_total:c.freela_valor,
+      forma_pagamento:c.freela_forma,origem:'manual',arquivos:[],recorrente_id:null,estimado:false,obs:c.freela_obs||'Pago no fechamento do caixa'};
+    ok(await sb.rpc('fin_salvar_despesa',{p_desp:desp,p_parcelas:[{numero:1,total:1,vencimento:c.data,valor:c.freela_valor,pago_em:c.data,codigo:null}],p_repetir:null}));
+  }else{
+    var r=await sb.from('fin_despesas').select('id').eq('id',id);
+    if(!r.error&&r.data&&r.data.length) ok(await sb.rpc('fin_excluir_despesa',{p_id:id}));
+  }
+}
 async function excluirCaixa(){
   var f=state.form; if(!f||!f.id) return;
   try{
+    await sincronizarFreela(f.id,{freela_valor:0});
     ok(await sb.from('fin_caixa').delete().eq('id',f.id));
     if(f.arquivos.length){ try{ await sb.storage.from(BUCKET).remove(f.arquivos); }catch(x){ console.error(x); } }
     limparArquivos(); state.form=null; state.confirmDelete=false; state.view='lista'; state.tab='caixa';
@@ -1580,6 +1598,7 @@ document.addEventListener('click',function(ev){
   if(a==='nova-caixa'){ limparArquivos(); state.novaTipo='caixa'; state.readingError=''; state.view='nova'; render(); window.scrollTo(0,0); return; }
   if(a==='abrir-caixa'){ limparArquivos(); state.form=null; abrirCaixa(el.getAttribute('data-id')); return; }
   if(a==='colar'){ colarBotao(); return; }
+  if(a==='cx-ff'){ state.form.freela_forma=el.getAttribute('data-v'); render(); return; }
   if(a==='caixa-salvar'){ if(!state.saving) salvarCaixa(); return; }
   if(a==='caixa-del-sim'){ excluirCaixa(); return; }
   if(a==='caixa-cfg'){ abrirCaixaCfg(); return; }
