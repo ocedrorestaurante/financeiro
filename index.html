@@ -303,7 +303,7 @@ function produtosResumo(itens){
 function qtdTexto(it){ return (it.quantidade!=null?fmtNum(it.quantidade,3):'')+(it.unidade?' '+it.unidade.toLowerCase():''); }
 
 // ---------- Despesas (contas que não são do estoque) ----------
-var GRUPOS=[['deducoes','Impostos sobre vendas'],['pessoal','Pessoal'],['ocupacao','Ocupação'],['utilidades','Água, luz, gás e internet'],['manutencao','Manutenção'],['vendas','Despesas de venda'],['administrativas','Administrativas'],['financeiras','Financeiras'],['investimentos','Investimentos e fora do resultado']];
+var GRUPOS=[['deducoes','Impostos sobre vendas'],['pessoal','Pessoal'],['ocupacao','Ocupação'],['utilidades','Água, luz, gás e internet'],['manutencao','Manutenção'],['vendas','Despesas de venda'],['administrativas','Administrativas'],['financeiras','Financeiras'],['investimentos','Investimentos e fora do resultado'],['cartoes','Faturas de cartão']];
 var FORMAS_D=[['boleto','Boleto'],['pix','Pix'],['debito_automatico','Débito automático'],['transferencia','Transferência'],['credito','Cartão'],['dinheiro','Dinheiro'],['boleto_parcelado','Boleto parcelado'],['cartao_parcelado','Cartão parcelado']];
 var FORMA_D_OK={boleto:1,pix:1,debito_automatico:1,debito:1,credito:1,dinheiro:1,transferencia:1,boleto_parcelado:1,cartao_parcelado:1};
 function grupoNome(g){ for(var i=0;i<GRUPOS.length;i++) if(GRUPOS[i][0]===g) return GRUPOS[i][1]; return g||''; }
@@ -497,7 +497,7 @@ function telaFormDesp(){
     '<div class="field"><label for="d-cat">Categoria</label>'+selectCategorias('d-cat','data-fs="categoria_id"',f.criandoCat?'__nova':f.categoria_id,true)+'</div>';
   if(f.criandoCat){
     h+='<div class="card pad" style="margin-bottom:10px;padding-top:10px">'+campo('d-ncat','Nome da nova categoria',f.novaCatNome,'data-f="novaCatNome" type="text" autocomplete="off"')+
-      '<div class="field"><label for="d-ngrp">Grupo no DRE</label><select id="d-ngrp" data-fs="novaCatGrupo">'+GRUPOS.map(function(g){ return '<option value="'+g[0]+'"'+(f.novaCatGrupo===g[0]?' selected':'')+'>'+esc(g[1])+'</option>'; }).join('')+'</select></div></div>';
+      '<div class="field"><label for="d-ngrp">Grupo no DRE</label><select id="d-ngrp" data-fs="novaCatGrupo">'+GRUPOS.filter(function(g){ return g[0]!=='cartoes'; }).map(function(g){ return '<option value="'+g[0]+'"'+(f.novaCatGrupo===g[0]?' selected':'')+'>'+esc(g[1])+'</option>'; }).join('')+'</select></div></div>';
   }
   h+=campo('d-forn','Fornecedor ou quem cobra',f.fornecedor,'data-f="fornecedor" type="text" autocomplete="off"')+
     '<div class="grid2">'+campo('d-comp','Mês de referência',f.competencia,'data-f="competencia" type="month" placeholder="AAAA-MM"')+campo('d-total','Valor total (R$)',f.valor_total,'data-f="valor_total" type="text" inputmode="decimal"')+'</div>'+
@@ -1429,12 +1429,15 @@ async function carregarRelatorio(){
     var res=await Promise.all([
       sb.from('fin_caixa').select('data,total,pix,debito,credito,dinheiro,outros,pessoas').eq('status','conferido').gte('data',(ano-1)+'-12-01').lt('data',(ano+1)+'-01-01').order('data',{ascending:true}).limit(1000),
       sb.from('fin_formas_receb').select('*'),
-      sb.from('fin_dre_base').select('*').eq('mes',m+'-01')
+      sb.from('fin_dre_base').select('*').eq('mes',m+'-01'),
+      sb.from('fin_despesas').select('valor_total,forma_pagamento,categoria_id').eq('competencia',m+'-01').in('forma_pagamento',['credito','cartao_parcelado']),
+      sb.from('fin_notas').select('valor_total').eq('status','conferida').in('forma_pagamento',['credito','cartao_parcelado']).gte('data_entrada',m+'-01').lt('data_entrada',addMeses(m+'-01',1))
     ]);
     if(meu!==relCarga) return;
     if(res[0].error) throw res[0].error;
     if(res[1].data) state.formas=res[1].data;
-    state.rel={mes:m,carregando:false,dias:res[0].data||[],dre:res[2].error?null:(res[2].data||[])};
+    var noCartao=(res[3].error?[]:(res[3].data||[]).filter(function(d){return d.categoria_id!=='cartao_credito';})).concat(res[4].error?[]:(res[4].data||[])).reduce(function(a,x){return a+Number(x.valor_total||0);},0);
+    state.rel={mes:m,carregando:false,dias:res[0].data||[],dre:res[2].error?null:(res[2].data||[]),noCartao:noCartao};
   }catch(e){
     console.error(e);
     if(meu!==relCarga) return;
@@ -1525,12 +1528,14 @@ function telaRelatorio(){
   // Resultado com o que está lançado
   if(r.dre&&doMes.length){
     var g={}; r.dre.forEach(function(x){ g[x.grupo]=(g[x.grupo]||0)+Number(x.valor||0); });
-    var receita=g.receita||0, custos=GRUPOS_DRE.filter(function(x){ return g[x[0]]; });
-    var totC=custos.reduce(function(s,x){ return s+g[x[0]]; },0), res=receita-totC;
+    var receita=g.receita||0, custos=GRUPOS_DRE.filter(function(x){ return g[x[0]]; }).map(function(x){ return [x[0],x[1],g[x[0]]]; });
+    var fat=g.cartoes||0, cart=Math.max(0,fat-(r.noCartao||0));
+    if(cart>0) custos.push(['cartoes','Compras no cartão sem lançamento',cart]);
+    var totC=custos.reduce(function(s,x){ return s+x[2]; },0), res=receita-totC;
     h+='<div class="sec-title">Resultado do mês</div><div class="sum" style="margin-top:0"><div><div class="k">Faturamento</div><div class="v">'+money(receita)+'</div></div>'+
-      custos.map(function(x){ return '<div><div class="k">'+esc(x[1])+'</div><div class="v">− '+money(g[x[0]])+'</div></div>'; }).join('')+
+      custos.map(function(x){ return '<div><div class="k">'+esc(x[1])+'</div><div class="v">− '+money(x[2])+'</div></div>'; }).join('')+
       '<div><div class="k">Sobra do mês</div><div class="v" style="color:'+(res>=0?'var(--ok)':'var(--danger)')+'">'+money(res)+'</div></div></div>'+
-      '<p class="hint">Conta só o que já está lançado no sistema (compras, despesas e taxas). Enquanto faltarem contas do mês, a sobra aparece maior do que é. Retiradas, empréstimos e investimentos ficam fora.</p>';
+      '<p class="hint">Conta só o que já está lançado no sistema (compras, despesas e taxas). Enquanto faltarem contas do mês, a sobra aparece maior do que é. Retiradas, empréstimos e investimentos ficam fora.'+(fat?' Das faturas de cartão do mês ('+money(fat)+'), só entra a parte que não foi lançada como conta ou nota paga no cartão.':'')+'</p>';
   }
   return topo+'<main class="wrap">'+h+'</main>';
 }
@@ -1586,7 +1591,7 @@ function casa(texto){
   if(!q) return true;
   return String(texto).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').indexOf(q)>=0;
 }
-var TIPOS_PAG=[['mercadoria','Mercadoria'],['pessoal','Pessoal'],['deducoes','Impostos'],['ocupacao','Aluguel e ocupação'],['utilidades','Água, luz, gás e internet'],['manutencao','Manutenção e limpeza'],['vendas','Taxas e marketing'],['administrativas','Administrativas'],['financeiras','Juros e multas'],['emprestimos','Empréstimos'],['investimentos','Investimentos e retiradas']];
+var TIPOS_PAG=[['mercadoria','Mercadoria'],['pessoal','Pessoal'],['deducoes','Impostos'],['ocupacao','Aluguel e ocupação'],['utilidades','Água, luz, gás e internet'],['manutencao','Manutenção e limpeza'],['vendas','Taxas e marketing'],['administrativas','Administrativas'],['financeiras','Juros e multas'],['cartoes','Cartões de crédito'],['emprestimos','Empréstimos'],['investimentos','Investimentos e retiradas']];
 function ehGas(itens){ return (itens||[]).some(function(i){ return /\bGLP\b|G[AÁ]S\(ES\) DE PETR|G[AÁ]S LIQUEFEITO/i.test(i.produto||''); }); }
 function tipoPag(x){
   if(x.tb==='n') return x.gas?'utilidades':'mercadoria';
