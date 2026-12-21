@@ -113,6 +113,7 @@ button.banner{display:block;width:100%;border:none;text-align:left;cursor:pointe
 .x-btn{appearance:none;flex:none;width:42px;height:44px;border-radius:10px;border:1px solid var(--line-strong);background:var(--bg-raised);color:var(--danger);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}
 .x-btn svg{width:16px;height:16px;}
 .chips{display:flex;flex-wrap:wrap;gap:8px;}
+.pag-modo{margin-bottom:12px;}
 .chip{appearance:none;border:1px solid var(--line-strong);background:var(--surface);padding:9px 13px;border-radius:999px;font-size:.86rem;font-weight:600;cursor:pointer;min-height:40px;}
 .chip.active{background:var(--primary);border-color:var(--primary);color:var(--on-primary);}
 .parc{display:grid;grid-template-columns:42px minmax(0,1.3fr) minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line);}
@@ -236,7 +237,7 @@ var I = {
 };
 
 var sb = null;
-var state = {caixaOk:null, caixa:[], caixaAConf:[], formas:[], caixaCfg:null, despOk:null, despesas:[], despParcelas:[], despVencidas:[], categorias:[], catById:{}, recorrentes:[], despDet:null, fixa:null, novaTipo:'nota', estoque:{itens:[],byId:{},vinculos:{},ok:false,carregando:false}, picker:null, semVinculo:null, auth:'checking', tab:'pagamentos', month:'', notas:[], parcelas:[], vencidas:[], aConferir:[], loading:false, loadError:'', view:'lista', files:[], form:null, detalhe:null, confirmDelete:false, search:'', saving:false, readingError:''};
+var state = {pagModo:(function(){ try{ return localStorage.getItem('cedro-pag-modo')||'dia'; }catch(e){ return 'dia'; } })(), caixaOk:null, caixa:[], caixaAConf:[], formas:[], caixaCfg:null, despOk:null, despesas:[], despParcelas:[], despVencidas:[], categorias:[], catById:{}, recorrentes:[], despDet:null, fixa:null, novaTipo:'nota', estoque:{itens:[],byId:{},vinculos:{},ok:false,carregando:false}, picker:null, semVinculo:null, auth:'checking', tab:'pagamentos', month:'', notas:[], parcelas:[], vencidas:[], aConferir:[], loading:false, loadError:'', view:'lista', files:[], form:null, detalhe:null, confirmDelete:false, search:'', saving:false, readingError:''};
 
 // ---------- Pequenas utilidades ----------
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
@@ -1585,28 +1586,55 @@ function casa(texto){
   if(!q) return true;
   return String(texto).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').indexOf(q)>=0;
 }
+var TIPOS_PAG=[['mercadoria','Mercadoria'],['pessoal','Pessoal'],['deducoes','Impostos'],['ocupacao','Aluguel e ocupação'],['utilidades','Água, luz, gás e internet'],['manutencao','Manutenção e limpeza'],['vendas','Taxas e marketing'],['administrativas','Administrativas'],['financeiras','Juros e multas'],['emprestimos','Empréstimos'],['investimentos','Investimentos e retiradas']];
+function ehGas(itens){ return (itens||[]).some(function(i){ return /\bGLP\b|G[AÁ]S\(ES\) DE PETR|G[AÁ]S LIQUEFEITO/i.test(i.produto||''); }); }
+function tipoPag(x){
+  if(x.tb==='n') return x.gas?'utilidades':'mercadoria';
+  var c=state.catById[x.cat]; if(x.cat==='emprestimos') return 'emprestimos';
+  return c?c.grupo:'administrativas';
+}
+function cardPag(x,h,mostraData){
+  var p=x.p, vencida=!p.pago_em&&p.vencimento<h;
+  return '<div class="card'+(vencida?' vencida':'')+(p.pago_em?' paga':'')+'"><div class="row"><button class="row-main" data-a="'+x.abrir+'" data-id="'+esc(x.id)+'"><div class="row-title">'+esc(x.titulo)+(x.tb==='d'?' <span class="fixa-tag">despesa</span>':'')+'</div><div class="row-sub">'+esc((mostraData?'Vence '+diaBR(p.vencimento)+' · ':'')+x.sub)+'</div></button>'+
+    '<div class="row-end"><div class="row-val">'+money(p.valor)+'</div><div class="row-tag'+(x.est&&!vencida?' est-tag':'')+'">'+esc(vencida?'vencida · '+x.tag:x.tag)+'</div></div>'+
+    '<button class="pay'+(p.pago_em?' done':'')+'" data-a="pago" data-tb="'+x.tb+'" data-id="'+esc(p.id)+'" aria-label="'+(p.pago_em?'Desfazer pagamento':'Marcar como paga')+'">'+(p.pago_em?'Pago '+diaBR(p.pago_em):'Pagar')+'</button></div></div>';
+}
 function listaPagamentos(){
   var todos=[];
   state.parcelas.forEach(function(p){
     var n=p.fin_notas||{}, itens=n.fin_itens||[];
-    todos.push({tb:'n',p:p,abrir:'abrir',id:n.id,titulo:itens.length===1?itens[0].produto:n.fornecedor,sub:itens.length===1?n.fornecedor:produtosResumo(itens),
+    todos.push({tb:'n',p:p,abrir:'abrir',id:n.id,gas:ehGas(itens),titulo:itens.length===1?itens[0].produto:n.fornecedor,sub:itens.length===1?n.fornecedor:produtosResumo(itens),
       tag:(p.total>1?'parcela '+p.numero+'/'+p.total:formaTexto(n.forma_pagamento,1)),busca:(n.fornecedor||'')+' '+produtosResumoTodos(n.fin_itens)});
   });
   state.despParcelas.forEach(function(p){
     var d=p.fin_despesas||{};
-    todos.push({tb:'d',p:p,abrir:'abrir-desp',id:d.id,titulo:d.descricao,sub:[catNome(d.categoria_id),d.fornecedor].filter(Boolean).join(' · '),
+    todos.push({tb:'d',p:p,abrir:'abrir-desp',id:d.id,cat:d.categoria_id,titulo:d.descricao,sub:[catNome(d.categoria_id),d.fornecedor].filter(Boolean).join(' · '),
       tag:(p.total>1?'parcela '+p.numero+'/'+p.total:formaDTexto(d.forma_pagamento,1))+(d.estimado?' · estimado':''),est:d.estimado,busca:(d.descricao||'')+' '+(d.fornecedor||'')+' '+catNome(d.categoria_id)});
   });
   var lista=todos.filter(function(x){ return casa(x.busca); }).sort(function(a,b){ return a.p.vencimento<b.p.vencimento?-1:a.p.vencimento>b.p.vencimento?1:(a.tb===b.tb?a.p.numero-b.p.numero:(a.tb==='d'?1:-1)); });
-  if(!lista.length) return state.search?'<div class="empty"><b>Nada encontrado</b>Tente outra busca.</div>':'<div class="empty"><b>Nenhum pagamento neste mês</b>As notas e as despesas aparecem aqui no mês em que vencem.</div>';
-  var h=hoje(), out='', dia='';
+  var porTipo=state.pagModo==='tipo';
+  var chips='<div class="chips pag-modo" role="group" aria-label="Organizar pagamentos"><button class="chip'+(porTipo?'':' active')+'" data-a="pag-modo" data-m="dia" aria-pressed="'+!porTipo+'">Por dia</button><button class="chip'+(porTipo?' active':'')+'" data-a="pag-modo" data-m="tipo" aria-pressed="'+porTipo+'">Por tipo de conta</button></div>';
+  if(!lista.length) return chips+(state.search?'<div class="empty"><b>Nada encontrado</b>Tente outra busca.</div>':'<div class="empty"><b>Nenhum pagamento neste mês</b>As notas e as despesas aparecem aqui no mês em que vencem.</div>');
+  var h=hoje(), out=chips;
+  if(porTipo){
+    var grupos={}; lista.forEach(function(x){ var k=tipoPag(x); (grupos[k]=grupos[k]||[]).push(x); });
+    var tot=lista.reduce(function(s,x){ return s+Number(x.p.valor); },0);
+    out+='<div class="sum" style="margin-top:0">'+TIPOS_PAG.filter(function(t){ return grupos[t[0]]; }).map(function(t){
+      var v=grupos[t[0]].reduce(function(s,x){ return s+Number(x.p.valor); },0);
+      return '<div><div class="k">'+esc(t[1])+' · '+Math.round(v/tot*100)+'%</div><div class="v">'+money(v)+'</div></div>';
+    }).join('')+'<div><div class="k">Total do mês</div><div class="v">'+money(tot)+'</div></div></div>';
+    TIPOS_PAG.forEach(function(t){
+      var g=grupos[t[0]]; if(!g) return;
+      var v=0, aberto=0; g.forEach(function(x){ v+=Number(x.p.valor); if(!x.p.pago_em) aberto+=Number(x.p.valor); });
+      out+='<div class="sec-title" style="margin-top:18px">'+esc(t[1])+'<span class="hint" style="margin:0">'+money(v)+(aberto&&aberto<v?' · falta '+money(aberto):aberto?'':' · tudo pago')+'</span></div>';
+      g.forEach(function(x){ out+=cardPag(x,h,true); });
+    });
+    return out;
+  }
+  var dia='';
   lista.forEach(function(x){
-    var p=x.p;
-    if(p.vencimento!==dia){ dia=p.vencimento; out+='<div class="day">Dia '+diaBR(dia)+'</div>'; }
-    var vencida=!p.pago_em&&p.vencimento<h;
-    out+='<div class="card'+(vencida?' vencida':'')+(p.pago_em?' paga':'')+'"><div class="row"><button class="row-main" data-a="'+x.abrir+'" data-id="'+esc(x.id)+'"><div class="row-title">'+esc(x.titulo)+(x.tb==='d'?' <span class="fixa-tag">despesa</span>':'')+'</div><div class="row-sub">'+esc(x.sub)+'</div></button>'+
-      '<div class="row-end"><div class="row-val">'+money(p.valor)+'</div><div class="row-tag'+(x.est&&!vencida?' est-tag':'')+'">'+esc(vencida?'vencida · '+x.tag:x.tag)+'</div></div>'+
-      '<button class="pay'+(p.pago_em?' done':'')+'" data-a="pago" data-tb="'+x.tb+'" data-id="'+esc(p.id)+'" aria-label="'+(p.pago_em?'Desfazer pagamento':'Marcar como paga')+'">'+(p.pago_em?'Pago '+diaBR(p.pago_em):'Pagar')+'</button></div></div>';
+    if(x.p.vencimento!==dia){ dia=x.p.vencimento; out+='<div class="day">Dia '+diaBR(dia)+'</div>'; }
+    out+=cardPag(x,h,false);
   });
   return out;
 }
@@ -1749,6 +1777,7 @@ document.addEventListener('click',function(ev){
   if(a==='pick-nenhum'){ var pk1=state.picker; if(pk1.modo==='form'){ var it1=state.form.itens[pk1.i]; it1.item_id=null; it1.fator=''; it1.sugestao=null; it1.desligado=true; state.picker=null; render(); } else { state.picker=null; render(); } return; }
   if(a==='pick-abrir'){ var ii=Number(el.getAttribute('data-i')), itx=f.itens[ii]; abrirPicker({modo:'form',i:ii,produto:itx.produto,unidade:itx.unidade,sugestao:itx.sugestao,item_id:itx.item_id,fator:itx.fator||'1'}); return; }
   if(a==='pick-sug'){ var ij=Number(el.getAttribute('data-i')), ity=f.itens[ij]; abrirPicker({modo:'form',i:ij,produto:ity.produto,unidade:ity.unidade,sugestao:ity.sugestao,item_id:ity.sugestao,fator:'1',passo:2}); return; }
+  if(a==='pag-modo'){ state.pagModo=el.getAttribute('data-m'); try{ localStorage.setItem('cedro-pag-modo',state.pagModo); }catch(e){} render(); return; }
   if(a==='relatorio'){ state.view='relatorio'; window.scrollTo(0,0); carregarRelatorio(); return; }
   if(a==='rel-nav'){ state.month=addMeses(state.month+'-01',Number(el.getAttribute('data-d'))).slice(0,7); carregarRelatorio(); return; }
   if(a==='rel-mes'){ state.month=el.getAttribute('data-m'); carregarRelatorio(); return; }
