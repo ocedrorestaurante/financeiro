@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Fechar caixa · O Cedro</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232F4A3C' stroke-width='1.8'%3E%3Cpath d='M5 20c9 0 14-5 14-14V4h-2C8 4 5 11 5 20z'/%3E%3Cpath d='M5 20c0-6 3-9 8-11'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#EEF1E9;--surface:#FFFFFF;--ink:#1E2A20;--ink-dim:#5B6B5A;--line:#D6DCC9;--line-strong:#B9C4A8;
+  --primary:#2F4A3C;--primary-strong:#18291F;--primary-soft:#DEE8DA;--on-primary:#FFFFFF;--accent:#9C6B2E;
+  --danger:#B3261E;--danger-soft:#F6D9D6;--warning:#855B0C;--warning-soft:#F3E3BC;--ok:#2F6B4F;--ok-soft:#DBEBDF;
+  --shadow:0 1px 2px rgba(24,41,31,.06),0 8px 24px -12px rgba(24,41,31,.18);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#161C17;--surface:#212B22;--ink:#E9EFE6;--ink-dim:#9DAC98;--line:#334035;--line-strong:#465A49;
+  --primary:#8FBBA0;--primary-strong:#B9DAC4;--primary-soft:#26382A;--on-primary:#12201A;--accent:#D8A85C;
+  --danger:#E38B84;--danger-soft:#3B211F;--warning:#E4B95C;--warning-soft:#3A2E15;--ok:#8FCBA6;--ok-soft:#1F3626;
+}}
+*{box-sizing:border-box;}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 'IBM Plex Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;min-height:100vh;}
+h1,h2{font-family:'Fraunces',Georgia,serif;font-weight:600;margin:0;}
+button,input{font:inherit;color:inherit;}
+[hidden]{display:none!important;}
+.wrap{max-width:520px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 16px calc(110px + env(safe-area-inset-bottom));}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:18px;}
+.brand svg{width:30px;height:30px;color:var(--primary);flex:none;}
+.brand h1{font-size:1.15rem;color:var(--primary-strong);line-height:1.1;}
+.brand .sub{font-size:.68rem;color:var(--ink-dim);letter-spacing:.04em;text-transform:uppercase;}
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:14px;}
+.field label{font-size:.72rem;color:var(--ink-dim);text-transform:uppercase;letter-spacing:.05em;font-weight:600;}
+.field input{font-size:16px;padding:11px 12px;border-radius:10px;border:1px solid var(--line-strong);background:var(--surface);width:100%;}
+.check{display:flex;align-items:center;gap:8px;font-size:.86rem;color:var(--ink-dim);margin:-6px 0 14px;}
+.check input{width:18px;height:18px;margin:0;}
+.btn{appearance:none;border:none;border-radius:12px;padding:13px 16px;font-weight:700;font-size:.95rem;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;width:100%;}
+.btn svg{width:18px;height:18px;flex:none;}
+.btn-primary{background:var(--primary);color:var(--on-primary);}
+.btn-ghost{background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);}
+.btn:disabled{opacity:.55;cursor:default;}
+.stack{display:grid;gap:10px;}
+.hint{font-size:.8rem;color:var(--ink-dim);margin:8px 0 0;}
+.thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0;}
+.thumb{position:relative;aspect-ratio:3/4;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+.thumb button{position:absolute;top:5px;right:5px;width:34px;height:34px;border-radius:9px;border:1px solid var(--line-strong);background:var(--surface);color:var(--danger);cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.thumb button svg{width:15px;height:15px;}
+.banner{padding:11px 13px;border-radius:10px;font-size:.88rem;margin-bottom:14px;}
+.banner-danger{background:var(--danger-soft);color:var(--danger);}
+.banner-warning{background:var(--warning-soft);color:var(--warning);}
+.banner-ok{background:var(--ok-soft);color:var(--ok);}
+.banner ul{margin:4px 0 0;padding-left:18px;}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px 14px;margin:14px 0;}
+.card div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);}
+.card div:last-child{border-bottom:none;}
+.card .k{color:var(--ink-dim);font-size:.86rem;}
+.card .v{font-family:'IBM Plex Mono',ui-monospace,monospace;font-weight:600;}
+.foot{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));}
+.foot>div{max-width:520px;margin:0 auto;}
+.reading{text-align:center;padding:60px 16px;}
+.spin{width:34px;height:34px;border-radius:50%;border:3px solid var(--line-strong);border-top-color:var(--primary);margin:0 auto 14px;animation:spin 1s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none;}}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+</style>
+</head>
+<body>
+<main class="wrap" id="app"></main>
+<input type="file" id="in-camera" accept="image/*" capture="environment" hidden>
+<input type="file" id="in-galeria" accept="image/*" multiple hidden>
+<script>
+(function(){
+"use strict";
+var SUPA_URL='https://mghscjearnwcuccmywpu.supabase.co';
+var SUPA_KEY='sb_publishable_KvQagym5R38gh_NiVjhQ3w_dIccyzMg';
+var MAX=4, KEY_PIN='cedro-caixa-pin';
+var LEAF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 20c9 0 14-5 14-14V4h-2C8 4 5 11 5 20z"/><path d="M5 20c0-6 3-9 8-11"/></svg>';
+function svg(p){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>'; }
+var CAM=svg('<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>');
+var IMG=svg('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>');
+var X=svg('<path d="M18 6 6 18M6 6l12 12"/>');
+
+function pad(n){ return (n<10?'0':'')+n; }
+function iso(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+// Até as 6h da manhã, o fechamento ainda é do dia anterior
+function dataPadrao(){ var d=new Date(); if(d.getHours()<6) d.setDate(d.getDate()-1); return iso(d); }
+function dataBR(s){ var p=String(s).split('-'); return p[2]+'/'+p[1]+'/'+p[0]; }
+function money(v){ return (Number(v)||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+
+var pinSalvo=''; try{ pinSalvo=localStorage.getItem(KEY_PIN)||''; }catch(e){}
+var st={tela:'form', data:dataPadrao(), pin:pinSalvo, lembrar:true, fotos:[], erro:'', res:null};
+
+function comprimir(file){
+  return new Promise(function(res,rej){
+    var url=URL.createObjectURL(file), img=new Image();
+    img.onload=function(){
+      var max=1568, w=img.naturalWidth, h=img.naturalHeight, k=Math.min(1,max/Math.max(w,h));
+      var c=document.createElement('canvas'); c.width=Math.round(w*k); c.height=Math.round(h*k);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(function(b){ b?res(b):rej(new Error('imagem')); },'image/jpeg',0.85);
+    };
+    img.onerror=function(){ URL.revokeObjectURL(url); rej(new Error('imagem')); };
+    img.src=url;
+  });
+}
+function paraBase64(blob){
+  return new Promise(function(res,rej){ var r=new FileReader(); r.onload=function(){ res(String(r.result).split(',')[1]); }; r.onerror=rej; r.readAsDataURL(blob); });
+}
+
+function render(){
+  var h='<div class="brand">'+LEAF+'<div><h1>O Cedro</h1><div class="sub">Fechar caixa</div></div></div>';
+  if(st.tela==='enviando'){
+    h+='<div class="reading"><div class="spin"></div><b>Enviando e lendo o fechamento...</b><p class="hint">Costuma levar menos de um minuto. Não feche esta tela.</p></div>';
+    document.getElementById('app').innerHTML=h; return;
+  }
+  if(st.tela==='ok'){
+    var r=st.res;
+    h+='<div class="banner banner-ok"><b>Fechamento de '+dataBR(r.data)+' enviado.</b> '+(r.resultado==='atualizado'?'Substituiu o envio anterior deste dia. ':'')+'A Ana vai conferir.</div>';
+    if(r.leu){
+      h+='<div class="card"><div><span class="k">Total de vendas</span><span class="v">'+money(r.total)+'</span></div><div><span class="k">Pix</span><span class="v">'+money(r.pix)+'</span></div><div><span class="k">Débito</span><span class="v">'+money(r.debito)+'</span></div><div><span class="k">Crédito</span><span class="v">'+money(r.credito)+'</span></div><div><span class="k">Dinheiro</span><span class="v">'+money(r.dinheiro)+'</span></div>'+(r.pessoas!=null?'<div><span class="k">Pessoas</span><span class="v">'+esc(r.pessoas)+'</span></div>':'')+'</div>';
+    }
+    if(r.avisos&&r.avisos.length) h+='<div class="banner banner-warning"><b>A Ana vai ver estes avisos:</b><ul>'+r.avisos.map(function(a){return '<li>'+esc(a)+'</li>';}).join('')+'</ul></div>';
+    h+='<p class="hint">Se algo saiu errado, é só enviar de novo o mesmo dia: o novo envio substitui o anterior.</p>';
+    h+='<div class="foot"><div><button class="btn btn-ghost" data-a="outro">Enviar outro fechamento</button></div></div>';
+    document.getElementById('app').innerHTML=h; return;
+  }
+  if(st.erro) h+='<div class="banner banner-danger">'+esc(st.erro)+'</div>';
+  h+='<div class="field"><label for="c-data">Dia do fechamento</label><input id="c-data" type="date" value="'+esc(st.data)+'" max="'+iso(new Date())+'"></div>';
+  h+='<div class="field"><label for="c-pin">Código</label><input id="c-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" value="'+esc(st.pin)+'"></div>';
+  h+='<label class="check"><input type="checkbox" id="c-lembrar"'+(st.lembrar?' checked':'')+'>Lembrar o código neste celular</label>';
+  if(st.fotos.length){
+    h+='<div class="thumbs">'+st.fotos.map(function(f,i){ return '<div class="thumb"><img src="'+f.url+'" alt="Foto '+(i+1)+'"><button data-a="tira" data-i="'+i+'" aria-label="Remover foto '+(i+1)+'">'+X+'</button></div>'; }).join('')+'</div>';
+  }
+  if(st.fotos.length<MAX){
+    h+='<div class="stack"><button class="btn '+(st.fotos.length?'btn-ghost':'btn-primary')+'" data-a="camera">'+CAM+(st.fotos.length?'Tirar mais uma foto':'Tirar foto')+'</button><button class="btn btn-ghost" data-a="galeria">'+IMG+'Escolher print da galeria</button></div>';
+  }
+  h+='<p class="hint">Mande as mesmas imagens que vão para o grupo: o resumo do sistema, o resumo de caixa e a planilha da maquininha. Até '+MAX+' imagens.</p>';
+  h+='<div class="foot"><div><button class="btn btn-primary" data-a="enviar"'+(st.fotos.length?'':' disabled')+'>Enviar fechamento</button></div></div>';
+  document.getElementById('app').innerHTML=h;
+}
+
+async function receber(lista){
+  var arr=Array.prototype.slice.call(lista||[]);
+  for(var i=0;i<arr.length;i++){
+    if(st.fotos.length>=MAX){ st.erro='Cada fechamento aceita até '+MAX+' imagens.'; break; }
+    try{ var b=await comprimir(arr[i]); st.fotos.push({blob:b,url:URL.createObjectURL(b)}); st.erro=''; }
+    catch(e){ st.erro='Não consegui abrir esta imagem. Tente outra.'; }
+  }
+  render();
+}
+
+var MSG={pin:'Código errado. Confira com a Ana.',bloqueado:'Muitas tentativas com o código errado. Espere 15 minutos e tente de novo.',sem_pin:'A Ana ainda não definiu o código. Peça para ela.',
+  ja_conferido:'A Ana já conferiu o fechamento deste dia. Se precisar mudar, fale com ela.',data:'Confira o dia do fechamento.',sem_chave:'O envio ainda não foi ligado. Avise a Ana.',
+  sem_banco:'O sistema ainda não está pronto para receber. Avise a Ana.'};
+
+async function enviar(){
+  st.erro='';
+  if(!/^\d{4,8}$/.test(st.pin)){ st.erro='Digite o código (só números).'; render(); return; }
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(st.data)){ st.erro='Escolha o dia do fechamento.'; render(); return; }
+  st.tela='enviando'; render();
+  try{
+    var arquivos=[];
+    for(var i=0;i<st.fotos.length;i++) arquivos.push({tipo:'image/jpeg',base64:await paraBase64(st.fotos[i].blob)});
+    var ctl=new AbortController(), t=setTimeout(function(){ ctl.abort(); },150000);
+    var r=await fetch(SUPA_URL+'/functions/v1/ler-nota',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json',apikey:SUPA_KEY},
+      body:JSON.stringify({tipo:'caixa',pin:st.pin,data:st.data,arquivos:arquivos})});
+    clearTimeout(t);
+    var corpo=null; try{ corpo=await r.json(); }catch(x){}
+    if(!r.ok||!corpo||!corpo.ok){
+      var cod=corpo&&corpo.erro;
+      if(cod==='pin'){ st.pin=''; try{ localStorage.removeItem(KEY_PIN); }catch(x){} }
+      st.erro=MSG[cod]||'Não foi possível enviar. Confira a internet e tente de novo.';
+      st.tela='form'; render(); return;
+    }
+    try{ if(st.lembrar) localStorage.setItem(KEY_PIN,st.pin); else localStorage.removeItem(KEY_PIN); }catch(x){}
+    st.fotos.forEach(function(f){ URL.revokeObjectURL(f.url); });
+    st.fotos=[]; st.res=corpo; st.tela='ok'; render(); window.scrollTo(0,0);
+  }catch(e){
+    console.error(e);
+    st.erro='Não foi possível enviar. Confira a internet e tente de novo.';
+    st.tela='form'; render();
+  }
+}
+
+document.addEventListener('click',function(ev){
+  var el=ev.target.closest('[data-a]'); if(!el) return;
+  var a=el.getAttribute('data-a');
+  if(a==='camera') document.getElementById('in-camera').click();
+  else if(a==='galeria') document.getElementById('in-galeria').click();
+  else if(a==='tira'){ var f=st.fotos.splice(Number(el.getAttribute('data-i')),1)[0]; if(f) URL.revokeObjectURL(f.url); render(); }
+  else if(a==='enviar') enviar();
+  else if(a==='outro'){ st.tela='form'; st.res=null; st.erro=''; st.data=dataPadrao(); render(); }
+});
+document.addEventListener('input',function(ev){
+  var t=ev.target;
+  if(t.id==='c-data') st.data=t.value;
+  else if(t.id==='c-pin') st.pin=t.value.replace(/\D/g,'');
+});
+document.addEventListener('change',function(ev){
+  var t=ev.target;
+  if(t.id==='c-lembrar') st.lembrar=t.checked;
+  else if(t.id==='in-camera'||t.id==='in-galeria') receber(t.files).finally(function(){ t.value=''; });
+});
+render();
+})();
+</script>
+</body>
+</html>
