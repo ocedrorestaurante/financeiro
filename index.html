@@ -204,6 +204,11 @@ button.banner{display:block;width:100%;border:none;text-align:left;cursor:pointe
 .hbars{display:flex;flex-direction:column;gap:10px;}
 .hb-top{display:flex;justify-content:space-between;gap:10px;font-size:.84rem;margin-bottom:4px;}
 .hb-track{height:10px;background:var(--bg-raised);border-radius:5px;overflow:hidden;} .hb-fill{height:100%;background:var(--primary);border-radius:0 4px 4px 0;}
+.ch-line{fill:none;stroke:var(--primary);stroke-width:2;stroke-linejoin:round;}
+.ch-dot{fill:var(--primary);stroke:var(--surface);stroke-width:2;} .ch-dot.neg{fill:var(--danger);}
+.ch-zero{stroke:var(--danger);stroke-width:1;stroke-dasharray:3 3;}
+.fx-dia{padding:12px;} .fx-top{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px;font-size:.9rem;}
+.fx-it{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:.88rem;}
 </style>
 </head>
 <body>
@@ -1413,6 +1418,7 @@ function render(){
   else if(state.view==='fixa') html=telaFixa();
   else if(state.view==='caixa-cfg') html=telaCaixaCfg();
   else if(state.view==='relatorio') html=telaRelatorio();
+  else if(state.view==='fluxo') html=telaFluxo();
   app.innerHTML=html;
   if(state.view==='form'&&state.auth==='ok'&&state.form&&state.form.tipo==='caixa'){ renderCaixaCheck(); renderErros(); atualizaBotaoSalvar(); }
   else if(state.view==='form'&&state.auth==='ok'){ renderAvisosConta(); renderDuplicada(); renderPrevista(); renderErros(); atualizaBotaoSalvar(); }
@@ -1539,6 +1545,106 @@ function telaRelatorio(){
   }
   return topo+'<main class="wrap">'+h+'</main>';
 }
+// ---------- Fluxo de caixa: próximos 30 dias ----------
+function isoMaisDias(iso,k){ var p=iso.split('-').map(Number), d=new Date(p[0],p[1]-1,p[2]+k); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function dowIso(iso){ var p=iso.split('-').map(Number); return new Date(p[0],p[1]-1,p[2]).getDay(); }
+var fluxoCarga=0;
+async function carregarFluxo(){
+  var ini=hoje(), fim=isoMaisDias(ini,31), meu=++fluxoCarga;
+  state.fluxo={carregando:true}; render();
+  try{
+    var meses=[ini.slice(0,7)+'-01',addMeses(ini.slice(0,7)+'-01',1)];
+    await Promise.all(meses.map(function(g){ return sb.rpc('fin_gerar_recorrentes',{p_mes:g}).then(function(r){ if(r.error) console.warn(r.error); }); }));
+    var SEL_DP='*, fin_despesas(id,descricao,fornecedor,categoria_id,forma_pagamento,estimado)';
+    var res=await Promise.all([
+      sb.from('fin_parcelas').select(SEL_PARC).is('pago_em',null).lt('vencimento',fim).order('vencimento',{ascending:true}).limit(1000),
+      sb.from('fin_despesa_parcelas').select(SEL_DP).is('pago_em',null).lt('vencimento',fim).order('vencimento',{ascending:true}).limit(1000),
+      sb.from('fin_caixa').select('data,total,pix,debito,credito,dinheiro,outros').eq('status','conferido').gte('data',isoMaisDias(ini,-56)).lt('data',ini),
+      sb.from('fin_formas_receb').select('*'),
+      sb.from('fin_despesas').select('valor_total,competencia').eq('categoria_id','salarios').order('competencia',{ascending:false}).limit(1),
+      sb.from('fin_categorias').select('*')
+    ]);
+    if(meu!==fluxoCarga) return;
+    if(res[0].error) throw res[0].error;
+    if(res[3].data) state.formas=res[3].data;
+    if(res[5].data){ state.categorias=res[5].data; state.catById={}; state.categorias.forEach(function(c){ state.catById[c.id]=c; }); }
+    state.fluxo={carregando:false,ini:ini,fim:fim,notas:res[0].data||[],desp:res[1].error?[]:(res[1].data||[]),caixa:res[2].error?[]:(res[2].data||[]),folha:(res[4].data||[])[0]||null};
+  }catch(e){
+    console.error(e); if(meu!==fluxoCarga) return;
+    state.fluxo={carregando:false,erro:true};
+  }
+  if(state.view==='fluxo') render();
+}
+function pctCompras(){ try{ var r=localStorage.getItem('cedro-pct-compras'), v=Number(r); return r!==null&&isFinite(v)&&v>=0&&v<=100?v:28; }catch(e){ return 28; } }
+function saldoGuardado(){ try{ var s=JSON.parse(localStorage.getItem('cedro-saldo')||'null'); return s&&typeof s.valor==='number'?s:null; }catch(e){ return null; } }
+function montarFluxo(F){
+  // Entrada esperada por dia da semana: média das últimas 8 semanas, já sem a taxa da maquininha
+  var porDow={};
+  F.caixa.forEach(function(c){ var w=dowIso(c.data); (porDow[w]=porDow[w]||[]).push(n0(c.total)-taxasCaixa(c)); });
+  var mediaDow={}; for(var w=0;w<7;w++){ var a=porDow[w]||[]; mediaDow[w]=a.length>=2?a.reduce(function(s,v){return s+v;},0)/a.length:0; }
+  var saidas={}, vencidas=[], h=F.ini;
+  function add(dia,item){ if(dia<h){ vencidas.push(item); return; } (saidas[dia]=saidas[dia]||[]).push(item); }
+  F.notas.forEach(function(p){ var n=p.fin_notas||{}, it=n.fin_itens||[];
+    add(p.vencimento,{titulo:it.length===1?it[0].produto:n.fornecedor,sub:'Nota · '+(n.fornecedor||''),valor:Number(p.valor),venc:p.vencimento,tipo:ehGas(it)?'utilidades':'mercadoria'}); });
+  var temSalario=false;
+  F.desp.forEach(function(p){ var d=p.fin_despesas||{}; if(d.categoria_id==='salarios') temSalario=true;
+    add(p.vencimento,{titulo:d.descricao,sub:catNome(d.categoria_id)+(d.estimado?' · estimado':''),valor:Number(p.valor),venc:p.vencimento,est:d.estimado}); });
+  var folhaEst=null;
+  if(!temSalario&&F.folha){
+    var dia5=quintoDiaUtil(addMeses(h.slice(0,7)+'-01',1).slice(0,7));
+    if(dia5<F.fim){ folhaEst={titulo:'Folha de pagamento (estimada)',sub:'Pelo último mês lançado; troca pelo valor certo quando os holerites entrarem',valor:Number(F.folha.valor_total),venc:dia5,est:true}; add(dia5,folhaEst); }
+  }
+  var sg=saldoGuardado(), saldo=sg?sg.valor:0, dias=[], min=null, totE=0, totS=0;
+  var vencTot=vencidas.reduce(function(s,x){return s+x.valor;},0);
+  saldo-=vencTot;
+  var pc=pctCompras()/100, totV=0;
+  for(var k=0;k<30;k++){
+    var dia=isoMaisDias(h,k), ent=k===0?0:mediaDow[dowIso(dia)], sai=(saidas[dia]||[]).reduce(function(s,x){return s+x.valor;},0), vari=ent*pc;
+    saldo+=ent-sai-vari; totE+=ent; totS+=sai; totV+=vari;
+    var reg={dia:dia,ent:ent,sai:sai,vari:vari,saldo:saldo,itens:saidas[dia]||[]}; dias.push(reg);
+    if(!min||saldo<min.saldo) min=reg;
+  }
+  return {dias:dias,min:min,totE:totE,totS:totS,totV:totV,pc:pc,vencidas:vencidas,vencTot:vencTot,sg:sg,mediaDow:mediaDow,semanas:F.caixa.length,folhaEst:folhaEst};
+}
+function svgLinhaSaldo(dias){
+  var W=380,H=180,pl=4,pr=4,pt=14,pb=20,n=dias.length,mx=0,mn=0;
+  dias.forEach(function(d){ if(d.saldo>mx) mx=d.saldo; if(d.saldo<mn) mn=d.saldo; }); if(mx===mn) mx=mn+1;
+  function X(i){ return pl+(W-pl-pr)*i/(n-1); } function Y(v){ return pt+(H-pt-pb)*(mx-v)/(mx-mn); }
+  var pts=dias.map(function(d,i){ return X(i).toFixed(1)+','+Y(d.saldo).toFixed(1); }).join(' ');
+  var h='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Saldo previsto nos próximos 30 dias">';
+  h+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+Y(0)+'" y2="'+Y(0)+'" class="'+(mn<0?'ch-zero':'ch-axis')+'"/>';
+  h+='<polyline points="'+pts+'" class="ch-line"/>';
+  dias.forEach(function(d,i){
+    var lb=(i===0||i%7===0)?diaBR(d.dia):'';
+    h+='<g><title>'+esc(diaSemana(d.dia)+', '+diaBR(d.dia)+': saldo '+money(d.saldo)+(d.sai?' · saem '+money(d.sai):'')+(d.ent?' · entram ~'+money(d.ent):''))+'</title><rect x="'+(X(i)-6)+'" y="0" width="12" height="'+H+'" fill="transparent"/>'+
+      (d.sai||d.saldo<0?'<circle cx="'+X(i)+'" cy="'+Y(d.saldo)+'" r="4" class="ch-dot'+(d.saldo<0?' neg':'')+'"/>':'')+'</g>';
+    if(lb) h+='<text x="'+X(i)+'" y="'+(H-4)+'" class="ch-lbl" text-anchor="'+(i===0?'start':'middle')+'">'+lb+'</text>';
+  });
+  return h+'</svg>';
+}
+function telaFluxo(){
+  var F=state.fluxo, topo=barraTopo('Fluxo de caixa · 30 dias','voltar-fluxo'), h='';
+  if(!F||F.carregando) return topo+'<main class="wrap"><div class="empty">Carregando...</div></main>';
+  if(F.erro) return topo+'<main class="wrap"><div class="banner banner-danger">Não foi possível carregar. Confira a internet e tente de novo.</div><button class="btn btn-ghost btn-block" data-a="fluxo">Tentar de novo</button></main>';
+  var R=montarFluxo(F), sg=R.sg;
+  h+='<div class="card ch-card" style="margin-top:14px"><div class="field" style="margin:0"><label for="fx-saldo">Saldo de hoje nas contas (BB + PagSeguro)</label><div style="display:flex;gap:8px"><input id="fx-saldo" inputmode="decimal" placeholder="0,00" value="'+(sg?esc(fmtMoneyInput(sg.valor)):'')+'"><button class="btn btn-primary" data-a="fx-saldo">Usar</button></div></div>'+
+    '<p class="hint">'+(sg?'Informado em '+dataBR(sg.em)+'. Atualize sempre que olhar o fluxo.':'Digite quanto tem hoje somando as contas. Fica guardado só neste computador.')+'</p></div>';
+  var neg=R.min&&R.min.saldo<0;
+  h+='<div class="hero"><div class="k">Menor saldo previsto</div><div class="hero-v" style="color:'+(neg?'var(--danger)':'var(--primary-strong)')+'">'+money(R.min.saldo)+'</div><div class="hero-sub">em '+diaSemana(R.min.dia)+', '+diaBR(R.min.dia)+(neg?' · <span class="down">vai faltar dinheiro nesse dia</span>':' · <span class="up">não fica negativo</span>')+'</div></div>';
+  if(R.vencidas.length) h+='<div class="banner banner-danger"><b>'+R.vencidas.length+(R.vencidas.length===1?' conta vencida':' contas vencidas')+' sem pagar: '+money(R.vencTot)+'.</b> Já descontei do saldo de hoje.</div>';
+  h+='<div class="sum"><div><div class="k">Entradas previstas</div><div class="v">'+money(R.totE)+'</div></div><div><div class="k">Contas marcadas</div><div class="v">− '+money(R.totS)+'</div></div><div><div class="k">Compras do dia a dia ('+Math.round(R.pc*100)+'% das entradas)</div><div class="v">− '+money(R.totV)+'</div></div><div><div class="k">Saldo daqui a 30 dias</div><div class="v">'+money(R.dias[R.dias.length-1].saldo)+'</div></div></div>';
+  h+='<div class="card ch-card"><div class="field" style="margin:0"><label for="fx-pct">Reserva para compras que ainda não viraram conta (% das vendas)</label><div style="display:flex;gap:8px"><input id="fx-pct" inputmode="numeric" value="'+Math.round(R.pc*100)+'" style="max-width:90px"><button class="btn btn-ghost" data-a="fx-pct">Usar</button></div></div><p class="hint">Notas de fornecedor que ainda vão chegar, feira e freelancers. Os cartões não entram aqui porque já estão nas contas. Na sua planilha de julho, as compras fora do cartão foram uns 28% do faturamento.</p></div>';
+  h+='<div class="sec-title">Saldo dia a dia</div><div class="card ch-card">'+svgLinhaSaldo(R.dias)+'<p class="hint">Bolinha = dia com conta para pagar. Toque ou passe o mouse para ver o valor.</p></div>';
+  h+='<div class="sec-title">Dias com conta</div>';
+  R.dias.forEach(function(d){
+    if(!d.itens.length) return;
+    h+='<div class="card fx-dia"><div class="fx-top"><b>'+diaSemana(d.dia)+', '+diaBR(d.dia)+'</b><span class="mono" style="color:'+(d.saldo<0?'var(--danger)':'var(--ink-dim)')+'">saldo '+money(d.saldo)+'</span></div>'+
+      d.itens.map(function(x){ return '<div class="fx-it"><div><div>'+esc(x.titulo)+'</div><div class="row-sub">'+esc(x.sub)+'</div></div><div class="mono">'+money(x.valor)+'</div></div>'; }).join('')+'</div>';
+  });
+  var dn=['dom','seg','ter','qua','qui','sex','sáb'];
+  h+='<p class="hint" style="margin-top:12px">Entradas: média do caixa das últimas 8 semanas por dia da semana, já sem a taxa da maquininha ('+[1,2,3,4,5,6,0].map(function(w){ return dn[w]+' '+(R.mediaDow[w]?moneyK(R.mediaDow[w]):'fechado'); }).join(', ')+'). Feriados e dias fechados fora do normal não estão previstos. Saídas: contas, notas, cartões e empréstimos não pagos que vencem até '+dataBR(isoMaisDias(F.ini,29))+'.'+(R.folhaEst?' A folha entrou estimada pelo último mês lançado.':'')+'</p>';
+  return topo+'<main class="wrap">'+h+'</main>';
+}
 function telaLogin(){
   return '<div class="login"><div class="login-card"><div class="brand">'+I.leaf+'<div><h1>O Cedro</h1><div class="sub">Financeiro</div></div></div>'+
     '<form id="login-form"><div class="field"><label for="l-user">Usuário</label><input id="l-user" name="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>'+
@@ -1547,7 +1653,7 @@ function telaLogin(){
 }
 function cabecalho(){
   var p=state.month.split('-');
-  return '<header class="head"><div class="head-in"><div class="brand-row"><div class="brand">'+I.leaf+'<div><h1>O Cedro</h1><div class="sub">Financeiro</div></div></div><div><button class="link-btn" data-a="relatorio">Relatório</button><button class="link-btn" data-a="vinculos">Estoque</button><button class="link-btn" data-a="sair">Sair</button></div></div>'+
+  return '<header class="head"><div class="head-in"><div class="brand-row"><div class="brand">'+I.leaf+'<div><h1>O Cedro</h1><div class="sub">Financeiro</div></div></div><div><button class="link-btn" data-a="relatorio">Relatório</button><button class="link-btn" data-a="fluxo">Fluxo</button><button class="link-btn" data-a="vinculos">Estoque</button><button class="link-btn" data-a="sair">Sair</button></div></div>'+
     '<div class="month-row"><button class="icon-btn" data-a="mes" data-d="-1" aria-label="Mês anterior">'+I.left+'</button><h2>'+(function(m){return m[0].toUpperCase()+m.slice(1);})(MESES[Number(p[1])-1])+' de '+p[0]+'</h2><button class="icon-btn" data-a="mes" data-d="1" aria-label="Próximo mês">'+I.right+'</button></div></div></header>';
 }
 function telaLista(){
@@ -1783,6 +1889,10 @@ document.addEventListener('click',function(ev){
   if(a==='pick-abrir'){ var ii=Number(el.getAttribute('data-i')), itx=f.itens[ii]; abrirPicker({modo:'form',i:ii,produto:itx.produto,unidade:itx.unidade,sugestao:itx.sugestao,item_id:itx.item_id,fator:itx.fator||'1'}); return; }
   if(a==='pick-sug'){ var ij=Number(el.getAttribute('data-i')), ity=f.itens[ij]; abrirPicker({modo:'form',i:ij,produto:ity.produto,unidade:ity.unidade,sugestao:ity.sugestao,item_id:ity.sugestao,fator:'1',passo:2}); return; }
   if(a==='pag-modo'){ state.pagModo=el.getAttribute('data-m'); try{ localStorage.setItem('cedro-pag-modo',state.pagModo); }catch(e){} render(); return; }
+  if(a==='fluxo'){ state.view='fluxo'; window.scrollTo(0,0); carregarFluxo(); return; }
+  if(a==='voltar-fluxo'){ state.view='lista'; render(); carregar(); window.scrollTo(0,0); return; }
+  if(a==='fx-pct'){ var pi=document.getElementById('fx-pct'), pv=Number(String(pi?pi.value:'').replace(',','.')); if(!isFinite(pv)||pv<0||pv>100){ toast('Digite um número de 0 a 100'); return; } try{ localStorage.setItem('cedro-pct-compras',String(pv)); }catch(e){} render(); return; }
+  if(a==='fx-saldo'){ var vi=document.getElementById('fx-saldo'), vv=parseNum(vi?vi.value:''); if(isNaN(vv)){ toast('Digite o saldo, por exemplo 12.500,00'); return; } try{ localStorage.setItem('cedro-saldo',JSON.stringify({valor:vv,em:hoje()})); }catch(e){} render(); return; }
   if(a==='relatorio'){ state.view='relatorio'; window.scrollTo(0,0); carregarRelatorio(); return; }
   if(a==='rel-nav'){ state.month=addMeses(state.month+'-01',Number(el.getAttribute('data-d'))).slice(0,7); carregarRelatorio(); return; }
   if(a==='rel-mes'){ state.month=el.getAttribute('data-m'); carregarRelatorio(); return; }
