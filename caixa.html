@@ -83,6 +83,7 @@ function svg(p){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentCol
 var CAM=svg('<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>');
 var IMG=svg('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>');
 var X=svg('<path d="M18 6 6 18M6 6l12 12"/>');
+var CLIP=svg('<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>');
 
 function pad(n){ return (n<10?'0':'')+n; }
 function iso(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
@@ -138,9 +139,9 @@ function render(){
     h+='<div class="thumbs">'+st.fotos.map(function(f,i){ return '<div class="thumb"><img src="'+f.url+'" alt="Foto '+(i+1)+'"><button data-a="tira" data-i="'+i+'" aria-label="Remover foto '+(i+1)+'">'+X+'</button></div>'; }).join('')+'</div>';
   }
   if(st.fotos.length<MAX){
-    h+='<div class="stack"><button class="btn '+(st.fotos.length?'btn-ghost':'btn-primary')+'" data-a="camera">'+CAM+(st.fotos.length?'Tirar mais uma foto':'Tirar foto')+'</button><button class="btn btn-ghost" data-a="galeria">'+IMG+'Escolher print da galeria</button></div>';
+    h+='<div class="stack"><button class="btn '+(st.fotos.length?'btn-ghost':'btn-primary')+'" data-a="camera">'+CAM+(st.fotos.length?'Tirar mais uma foto':'Tirar foto')+'</button><button class="btn btn-ghost" data-a="colar">'+CLIP+'Colar print</button><button class="btn btn-ghost" data-a="galeria">'+IMG+'Escolher print da galeria</button></div>';
   }
-  h+='<p class="hint">Mande as mesmas imagens que vão para o grupo: o resumo do sistema, o resumo de caixa e a planilha da maquininha. Até '+MAX+' imagens.</p>';
+  h+='<p class="hint">Mande as mesmas imagens que vão para o grupo: o resumo do sistema, o resumo de caixa e a planilha da maquininha. Até '+MAX+' imagens. No computador, também dá para copiar o print e apertar Ctrl+V aqui.</p>';
   h+='<div class="foot"><div><button class="btn btn-primary" data-a="enviar"'+(st.fotos.length?'':' disabled')+'>Enviar fechamento</button></div></div>';
   document.getElementById('app').innerHTML=h;
 }
@@ -195,6 +196,7 @@ document.addEventListener('click',function(ev){
   else if(a==='galeria') document.getElementById('in-galeria').click();
   else if(a==='tira'){ var f=st.fotos.splice(Number(el.getAttribute('data-i')),1)[0]; if(f) URL.revokeObjectURL(f.url); render(); }
   else if(a==='enviar') enviar();
+  else if(a==='colar') colarBotao();
   else if(a==='outro'){ st.tela='form'; st.res=null; st.erro=''; st.data=dataPadrao(); render(); }
 });
 document.addEventListener('input',function(ev){
@@ -207,6 +209,25 @@ document.addEventListener('change',function(ev){
   if(t.id==='c-lembrar') st.lembrar=t.checked;
   else if(t.id==='in-camera'||t.id==='in-galeria') receber(t.files).finally(function(){ t.value=''; });
 });
+// Colar print: Ctrl+V em qualquer lugar da tela, ou o botão (que lê a área de transferência)
+document.addEventListener('paste',function(ev){
+  if(st.tela!=='form') return;
+  var itens=(ev.clipboardData&&ev.clipboardData.items)||[], arqs=[];
+  for(var i=0;i<itens.length;i++){ if(itens[i].kind==='file'&&/^image\//.test(itens[i].type)){ var f=itens[i].getAsFile(); if(f) arqs.push(f); } }
+  if(arqs.length){ ev.preventDefault(); receber(arqs); }
+});
+async function colarBotao(){
+  if(!navigator.clipboard||!navigator.clipboard.read){ st.erro='Este navegador não deixa colar pelo botão. No computador, use Ctrl+V; no celular, salve o print e use "Escolher print da galeria".'; render(); return; }
+  try{
+    var itens=await navigator.clipboard.read(), arqs=[];
+    for(var i=0;i<itens.length;i++){
+      var tipo=itens[i].types.filter(function(t){ return /^image\//.test(t); })[0];
+      if(tipo){ var b=await itens[i].getType(tipo); arqs.push(new File([b],'print.'+(tipo.split('/')[1]||'png'),{type:tipo})); }
+    }
+    if(!arqs.length){ st.erro='Não achei imagem copiada. Copie o print primeiro e toque em Colar de novo.'; render(); return; }
+    receber(arqs);
+  }catch(e){ console.error(e); st.erro='Não consegui colar. Permita o acesso à área de transferência ou use Ctrl+V.'; render(); }
+}
 render();
 })();
 </script>

@@ -1167,9 +1167,9 @@ function telaNovaCaixa(){
     h+='<div class="thumbs">'+state.files.map(function(a,i){ return '<div class="thumb">'+(a.url?'<img src="'+a.url+'" alt="Imagem '+(i+1)+' do fechamento">':esc(a.nome))+'<button class="x-btn" data-a="tira" data-i="'+i+'" aria-label="Remover imagem">'+I.x+'</button></div>'; }).join('')+'</div>';
   }
   h+='<div class="drop">';
-  if(state.files.length<MAX_FILES) h+='<button class="btn '+(tem?'btn-ghost':'btn-primary')+' btn-block" data-a="camera">'+I.camera+(tem?'Tirar mais uma foto':'Tirar foto do fechamento')+'</button><button class="btn btn-ghost btn-block" data-a="arquivo">'+I.file+'Escolher prints</button>';
+  if(state.files.length<MAX_FILES) h+='<button class="btn '+(tem?'btn-ghost':'btn-primary')+' btn-block" data-a="camera">'+I.camera+(tem?'Tirar mais uma foto':'Tirar foto do fechamento')+'</button><button class="btn btn-ghost btn-block" data-a="colar">'+I.file+'Colar print</button><button class="btn btn-ghost btn-block" data-a="arquivo">'+I.file+'Escolher prints</button>';
   h+='<button class="btn btn-ghost btn-block" data-a="manual">'+I.pen+(tem?'Preencher à mão':'Digitar sem foto')+'</button></div>';
-  h+='<p class="hint" style="margin-top:14px">Mande juntos o resumo do sistema, o resumo de caixa e a planilha da maquininha. A gerente também pode mandar pelo link dela, e aí o dia aparece aqui como "a conferir".</p></main>';
+  h+='<p class="hint" style="margin-top:14px">Dá para copiar o print e apertar Ctrl+V nesta tela. Mande juntos o resumo do sistema, o resumo de caixa e a planilha da maquininha. A gerente também pode mandar pelo link dela, e aí o dia aparece aqui como "a conferir".</p></main>';
   if(tem) h+='<div class="sticky-save"><div><button class="btn btn-primary btn-block" data-a="ler">Ler fechamento</button></div></div>';
   return h;
 }
@@ -1579,6 +1579,7 @@ document.addEventListener('click',function(ev){
   if(a==='tab'){ state.tab=el.getAttribute('data-t'); render(); return; }
   if(a==='nova-caixa'){ limparArquivos(); state.novaTipo='caixa'; state.readingError=''; state.view='nova'; render(); window.scrollTo(0,0); return; }
   if(a==='abrir-caixa'){ limparArquivos(); state.form=null; abrirCaixa(el.getAttribute('data-id')); return; }
+  if(a==='colar'){ colarBotao(); return; }
   if(a==='caixa-salvar'){ if(!state.saving) salvarCaixa(); return; }
   if(a==='caixa-del-sim'){ excluirCaixa(); return; }
   if(a==='caixa-cfg'){ abrirCaixaCfg(); return; }
@@ -1713,6 +1714,26 @@ document.addEventListener('submit',async function(ev){
 document.addEventListener('visibilitychange',function(){
   if(!document.hidden&&state.auth==='ok'&&(state.view==='lista'||state.view==='conferir'||state.view==='fixas')) carregar(true);
 });
+
+// Colar print (Ctrl+V) na tela de nova nota, despesa ou caixa
+document.addEventListener('paste',function(ev){
+  if(state.view!=='nova'||state.auth!=='ok') return;
+  var itens=(ev.clipboardData&&ev.clipboardData.items)||[], arqs=[];
+  for(var i=0;i<itens.length;i++){ if(itens[i].kind==='file'&&/^image\//.test(itens[i].type)){ var f=itens[i].getAsFile(); if(f) arqs.push(f); } }
+  if(arqs.length){ ev.preventDefault(); receberArquivos(arqs); }
+});
+async function colarBotao(){
+  if(!navigator.clipboard||!navigator.clipboard.read){ toast('Use Ctrl+V para colar o print.'); return; }
+  try{
+    var itens=await navigator.clipboard.read(), arqs=[];
+    for(var i=0;i<itens.length;i++){
+      var tipo=itens[i].types.filter(function(t){ return /^image\//.test(t); })[0];
+      if(tipo){ var b=await itens[i].getType(tipo); arqs.push(new File([b],'print.'+(tipo.split('/')[1]||'png'),{type:tipo})); }
+    }
+    if(!arqs.length){ toast('Não achei imagem copiada.'); return; }
+    receberArquivos(arqs);
+  }catch(e){ console.error(e); toast('Não consegui colar. Use Ctrl+V.'); }
+}
 
 // ---------- Início ----------
 async function entrou(){
