@@ -168,7 +168,9 @@ async function receber(lista){
 
 var MSG={pin:'Código errado. Confira com a Ana.',bloqueado:'Muitas tentativas com o código errado. Espere 15 minutos e tente de novo.',sem_pin:'A Ana ainda não definiu o código. Peça para ela.',
   ja_conferido:'A Ana já conferiu o fechamento deste dia. Se precisar mudar, fale com ela.',data:'Confira o dia do fechamento.',sem_chave:'O envio ainda não foi ligado. Avise a Ana.',
-  sem_banco:'O sistema ainda não está pronto para receber. Avise a Ana.'};
+  sem_banco:'O sistema ainda não está pronto para receber. Avise a Ana.',falha_envio:'Não consegui guardar as fotos. Tente de novo; se repetir, avise a Ana.',
+  sem_credito:'A leitura automática está sem crédito. Avise a Ana.',chave_invalida:'A leitura automática está com problema na chave. Avise a Ana.',ocupado:'O serviço de leitura está ocupado. Tente de novo em instantes.',
+  pedido_invalido:'Alguma imagem não foi aceita. Tente tirar o print de novo.',tipo_invalido:'Alguma imagem não foi aceita. Tente tirar o print de novo.'};
 
 async function enviar(){
   st.erro='';
@@ -192,7 +194,7 @@ async function enviar(){
     if(!r.ok||!corpo||!corpo.ok){
       var cod=corpo&&corpo.erro;
       if(cod==='pin'){ st.pin=''; try{ localStorage.removeItem(KEY_PIN); }catch(x){} }
-      st.erro=MSG[cod]||'Não foi possível enviar. Confira a internet e tente de novo.';
+      st.erro=(MSG[cod]||'Não foi possível enviar. Confira a internet e tente de novo.')+' (código: '+(cod||('HTTP '+r.status))+')';
       st.tela='form'; render(); return;
     }
     try{ if(st.lembrar) localStorage.setItem(KEY_PIN,st.pin); else localStorage.removeItem(KEY_PIN); }catch(x){}
@@ -200,7 +202,7 @@ async function enviar(){
     st.fotos=[]; st.freela=''; st.freelaForma=''; st.freelaObs=''; corpo.freela=fv; st.res=corpo; st.tela='ok'; render(); window.scrollTo(0,0);
   }catch(e){
     console.error(e);
-    st.erro='Não foi possível enviar. Confira a internet e tente de novo.';
+    st.erro=e&&e.name==='AbortError'?'A leitura demorou demais. Atualize o financeiro: se o dia apareceu como "a conferir", deu certo. Se não, tente de novo. (código: tempo)':'Não foi possível enviar. Confira a internet e tente de novo. (código: rede)';
     st.tela='form'; render();
   }
 }
