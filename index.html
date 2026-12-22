@@ -67,6 +67,16 @@ button,input,select{font:inherit;color:inherit;}
 .sum{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px 12px;margin:14px 0;}
 .sum>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);}
 .sum>div:last-child{border-bottom:none;}
+.cx-dia{padding:14px 16px 16px;margin-bottom:16px;}
+.cx-top{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:center;}
+.cx-top span{display:block;font-size:.8rem;color:var(--ink-dim);}
+.cx-top .btn{min-width:46px;padding:8px;font-size:1.3rem;} .cx-top .btn:disabled{opacity:.3;cursor:default;}
+.cx-total{text-align:center;padding:14px 0 16px;} .cx-total span,.cx-total small{display:block;color:var(--ink-dim);font-size:.85rem;}
+.cx-total b{display:block;font-size:2rem;line-height:1.2;color:var(--primary-strong);font-variant-numeric:tabular-nums;}
+.cx-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:14px;}
+.cx-grade>div{background:var(--bg-raised);border:1px solid var(--line);border-radius:10px;padding:10px 12px;}
+.cx-grade span{display:block;font-size:.8rem;color:var(--ink-dim);} .cx-grade b{font-size:1.05rem;font-variant-numeric:tabular-nums;}
+.cx-acoes{display:flex;gap:8px;justify-content:flex-end;}
 .sum .k{font-size:.72rem;font-weight:600;color:var(--ink-dim);text-transform:uppercase;letter-spacing:.04em;}
 .sum .v{font-family:var(--font-mono);font-weight:600;font-size:.95rem;white-space:nowrap;}
 
@@ -1291,9 +1301,69 @@ function divergencias(c){
   return out;
 }
 function diaSemana(iso){ var p=iso.split('-').map(Number); return DIAS_SEM[new Date(p[0],p[1]-1,p[2]).getDay()]; }
+// Fechamento de um dia no formato da planilha da maquininha (Total, Dinheiro, Pix, cartões)
+function diaCaixaSel(){
+  if(!state.caixa.length) return null;
+  return state.caixa.filter(function(c){ return c.data===state.cxDia; })[0]||state.caixa[0];
+}
+function linhasDiaCaixa(c){
+  var l=[['Dinheiro',n0(c.dinheiro)],['Pix',n0(c.pix)],['Cartão crédito',n0(c.credito)],['Cartão débito',n0(c.debito)],['Total cartão',n0(c.credito)+n0(c.debito)]];
+  if(n0(c.outros)) l.push(['Voucher / outros',n0(c.outros)]);
+  if(nNull(c.valor_inicial)!==null) l.push(['Caixa (troco inicial)',n0(c.valor_inicial)]);
+  if(n0(c.sangria)) l.push(['Dinheiro envelope',n0(c.sangria)]);
+  if(n0(c.freela_valor)) l.push(['Freelancers pagos',n0(c.freela_valor)]);
+  return l;
+}
+function subDiaCaixa(c){ return c.pessoas?c.pessoas+' pessoas'+(n0(c.total)?' · ticket '+money(n0(c.total)/c.pessoas):''):''; }
+function cartaoDiaCaixa(){
+  var c=diaCaixaSel(); if(!c) return '';
+  var i=state.caixa.indexOf(c), aconf=c.status==='a_conferir', dv=divergencias(c), sub=subDiaCaixa(c);
+  var seta=function(alvo,txt,rot){ return '<button class="btn btn-ghost" data-a="cx-dia" data-d="'+(alvo?esc(alvo.data):'')+'" aria-label="'+rot+'"'+(alvo?'':' disabled')+'>'+txt+'</button>'; };
+  // a lista vem do dia mais novo para o mais antigo
+  return '<div class="sec-title" style="margin-top:4px">Fechamento do dia</div><div class="card cx-dia" id="cx-dia">'+
+    '<div class="cx-top">'+seta(state.caixa[i+1],'‹','Dia anterior')+'<div><b>'+diaSemana(c.data)+', '+dataBR(c.data)+'</b><span'+(aconf||dv.length?' style="color:var(--warning)"':'')+'>'+(aconf?'a conferir':dv.length?'não bateu':'conferido')+'</span></div>'+seta(state.caixa[i-1],'›','Próximo dia')+'</div>'+
+    '<div class="cx-total"><span>Total</span><b>'+money(c.total)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</div>'+
+    '<div class="cx-grade">'+linhasDiaCaixa(c).map(function(l){ return '<div><span>'+l[0]+'</span><b>'+money(l[1])+'</b></div>'; }).join('')+'</div>'+
+    dv.map(function(x){ return '<div class="banner banner-warning">'+esc(x)+'</div>'; }).join('')+
+    '<div class="cx-acoes"><button class="btn btn-ghost" data-a="abrir-caixa" data-id="'+esc(c.id)+'">'+(aconf?'Conferir':'Editar')+'</button>'+
+    (aconf?'':'<button class="btn btn-primary" data-a="cx-enviar">'+(matchMedia('(pointer:coarse)').matches?'Enviar no WhatsApp':'Copiar imagem')+'</button>')+'</div></div>';
+}
+function imagemDiaCaixa(c){
+  var ls=linhasDiaCaixa(c), W=720, linhas=Math.ceil(ls.length/2), H=266+linhas*104, k=2, cv=document.createElement('canvas');
+  cv.width=W*k; cv.height=H*k; var x=cv.getContext('2d'); x.scale(k,k);
+  var t=function(s,px,py,font,cor,al){ x.font=font+' system-ui,"Segoe UI",Arial,sans-serif'; x.fillStyle=cor; x.textAlign=al||'left'; x.fillText(s,px,py); };
+  x.fillStyle='#FFFFFF'; x.fillRect(0,0,W,H); x.fillStyle='#18291F'; x.fillRect(0,0,W,84);
+  t('O Cedro · Fechamento',32,52,'600 26px','#FFFFFF'); t(diaSemana(c.data)+', '+dataBR(c.data),W-32,52,'400 22px','#DEE8DA','right');
+  t('Total',32,132,'400 22px','#5B6B5A'); t(money(c.total),32,190,'700 52px','#18291F');
+  var sub=subDiaCaixa(c); if(sub) t(sub,32,224,'400 20px','#5B6B5A');
+  ls.forEach(function(l,i){
+    var cx=32+(i%2)*336, cy=250+Math.floor(i/2)*104;
+    x.fillStyle='#F3F6EF'; x.fillRect(cx,cy,320,88);
+    t(l[0],cx+16,cy+32,'400 19px','#5B6B5A'); t(money(l[1]),cx+16,cy+68,'600 28px','#1E2A20');
+  });
+  return new Promise(function(res,rej){ cv.toBlob(function(b){ b?res(b):rej(new Error('imagem')); },'image/png'); });
+}
+async function enviarDiaCaixa(){
+  var c=diaCaixaSel(); if(!c) return;
+  var nome='fechamento-'+c.data+'.png', img=imagemDiaCaixa(c);
+  try{
+    if(matchMedia('(pointer:coarse)').matches&&navigator.canShare){
+      var arq=new File([await img],nome,{type:'image/png'});
+      if(navigator.canShare({files:[arq]})){ await navigator.share({files:[arq]}); return; }
+    }else if(navigator.clipboard&&window.ClipboardItem){
+      await navigator.clipboard.write([new ClipboardItem({'image/png':img})]);
+      toast('Imagem copiada. Cole na conversa com Ctrl+V.'); return;
+    }
+  }catch(e){ if(e&&e.name==='AbortError') return; console.warn(e); }
+  try{
+    var u=URL.createObjectURL(await img), a=document.createElement('a');
+    a.href=u; a.download=nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(u); },5000);
+    toast('Imagem baixada.');
+  }catch(e){ console.error(e); toast('Não foi possível gerar a imagem.'); }
+}
 function listaCaixa(){
   if(state.caixaOk===false) return '<div class="empty"><b>O Caixa ainda não foi ligado</b>Rode o arquivo 10-banco-caixa.sql no Supabase e atualize a página.</div>';
-  var conf=state.caixa.filter(function(c){return c.status==='conferido';}), t=somaCaixa(conf), h='';
+  var conf=state.caixa.filter(function(c){return c.status==='conferido';}), t=somaCaixa(conf), h=cartaoDiaCaixa();
   if(conf.length){
     var ticket=t.pessoas?t.totalComPessoas/t.pessoas:0;
     h+='<div class="sec-title" style="margin-top:4px">Resumo do mês</div><div class="sum" style="margin-top:0">'+
@@ -1315,7 +1385,7 @@ function listaCaixa(){
       var dv=divergencias(c), aconf=c.status==='a_conferir';
       var sub=[c.pessoas?c.pessoas+' pessoas':'',c.pessoas&&Number(c.total)?'ticket '+money(Number(c.total)/c.pessoas):'',c.comandas?c.comandas+' comandas':''].filter(Boolean).join(' · ');
       var tag=aconf?'a conferir':dv.length?'não bateu':'conferido';
-      h+='<div class="card"><button class="row row-main" data-a="abrir-caixa" data-id="'+esc(c.id)+'"><div style="flex:1;min-width:0"><div class="row-title">'+diaSemana(c.data)+', '+diaBR(c.data)+'</div><div class="row-sub">'+esc(sub||'sem pessoas lançadas')+'</div></div><div class="row-end"><div class="row-val">'+money(c.total)+'</div><div class="row-tag"'+(aconf||dv.length?' style="color:var(--warning)"':'')+'>'+tag+'</div></div></button></div>';
+      h+='<div class="card"><button class="row row-main" '+(aconf?'data-a="abrir-caixa" data-id="'+esc(c.id)+'"':'data-a="cx-dia" data-d="'+esc(c.data)+'" data-sobe="1"')+'><div style="flex:1;min-width:0"><div class="row-title">'+diaSemana(c.data)+', '+diaBR(c.data)+'</div><div class="row-sub">'+esc(sub||'sem pessoas lançadas')+'</div></div><div class="row-end"><div class="row-val">'+money(c.total)+'</div><div class="row-tag"'+(aconf||dv.length?' style="color:var(--warning)"':'')+'>'+tag+'</div></div></button></div>';
     });
   }
   h+='<button class="link-btn" style="display:block;margin:14px auto 0" data-a="caixa-cfg">Taxas da maquininha e link da gerente</button>';
@@ -2313,6 +2383,8 @@ document.addEventListener('click',function(ev){
   if(a==='tab'){ state.tab=el.getAttribute('data-t'); render(); return; }
   if(a==='nova-caixa'){ limparArquivos(); state.novaTipo='caixa'; state.readingError=''; state.view='nova'; render(); window.scrollTo(0,0); return; }
   if(a==='abrir-caixa'){ limparArquivos(); state.form=null; abrirCaixa(el.getAttribute('data-id')); return; }
+  if(a==='cx-dia'){ state.cxDia=el.getAttribute('data-d'); render(); if(el.getAttribute('data-sobe')) window.scrollTo(0,0); return; }
+  if(a==='cx-enviar'){ enviarDiaCaixa(); return; }
   if(a==='colar'){ colarBotao(); return; }
   if(a==='cx-ff'){ state.form.freela_forma=el.getAttribute('data-v'); render(); return; }
   if(a==='caixa-salvar'){ if(!state.saving) salvarCaixa(); return; }
