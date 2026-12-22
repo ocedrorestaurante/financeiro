@@ -429,7 +429,7 @@ function produtosResumo(itens){
 function qtdTexto(it){ return (it.quantidade!=null?fmtNum(it.quantidade,3):'')+(it.unidade?' '+it.unidade.toLowerCase():''); }
 
 // ---------- Despesas (contas que não são do estoque) ----------
-var GRUPOS=[['deducoes','Impostos sobre vendas'],['pessoal','Pessoal'],['ocupacao','Ocupação'],['utilidades','Água, luz, gás e internet'],['manutencao','Manutenção'],['vendas','Despesas de venda'],['administrativas','Administrativas'],['financeiras','Financeiras'],['investimentos','Investimentos e fora do resultado'],['cartoes','Faturas de cartão']];
+var GRUPOS=[['cmv','Compras do estoque'],['deducoes','Impostos sobre vendas'],['pessoal','Pessoal'],['ocupacao','Ocupação'],['utilidades','Água, luz, gás e internet'],['manutencao','Manutenção'],['vendas','Despesas de venda'],['administrativas','Administrativas'],['financeiras','Financeiras'],['investimentos','Investimentos e fora do resultado'],['cartoes','Faturas de cartão']];
 var FORMAS_D=[['boleto','Boleto'],['pix','Pix'],['debito_automatico','Débito automático'],['transferencia','Transferência'],['credito','Cartão'],['dinheiro','Dinheiro'],['boleto_parcelado','Boleto parcelado'],['cartao_parcelado','Cartão parcelado']];
 var FORMA_D_OK={boleto:1,pix:1,debito_automatico:1,debito:1,credito:1,dinheiro:1,transferencia:1,boleto_parcelado:1,cartao_parcelado:1};
 function grupoNome(g){ for(var i=0;i<GRUPOS.length;i++) if(GRUPOS[i][0]===g) return GRUPOS[i][1]; return g||''; }
@@ -623,7 +623,7 @@ function telaFormDesp(){
     '<div class="field"><label for="d-cat">Categoria</label>'+selectCategorias('d-cat','data-fs="categoria_id"',f.criandoCat?'__nova':f.categoria_id,true)+'</div>';
   if(f.criandoCat){
     h+='<div class="card pad" style="margin-bottom:10px;padding-top:10px">'+campo('d-ncat','Nome da nova categoria',f.novaCatNome,'data-f="novaCatNome" type="text" autocomplete="off"')+
-      '<div class="field"><label for="d-ngrp">Grupo no DRE</label><select id="d-ngrp" data-fs="novaCatGrupo">'+GRUPOS.filter(function(g){ return g[0]!=='cartoes'; }).map(function(g){ return '<option value="'+g[0]+'"'+(f.novaCatGrupo===g[0]?' selected':'')+'>'+esc(g[1])+'</option>'; }).join('')+'</select></div></div>';
+      '<div class="field"><label for="d-ngrp">Grupo no DRE</label><select id="d-ngrp" data-fs="novaCatGrupo">'+GRUPOS.filter(function(g){ return g[0]!=='cartoes'&&g[0]!=='cmv'; }).map(function(g){ return '<option value="'+g[0]+'"'+(f.novaCatGrupo===g[0]?' selected':'')+'>'+esc(g[1])+'</option>'; }).join('')+'</select></div></div>';
   }
   h+=campo('d-forn','Fornecedor ou quem cobra',f.fornecedor,'data-f="fornecedor" type="text" autocomplete="off"')+
     '<div class="grid2">'+campo('d-comp','Mês de referência',f.competencia,'data-f="competencia" type="month" placeholder="AAAA-MM"')+campo('d-total','Valor total (R$)',f.valor_total,'data-f="valor_total" type="text" inputmode="decimal"')+'</div>'+
@@ -2170,7 +2170,7 @@ function ehGas(itens){ return (itens||[]).some(function(i){ return /\bGLP\b|G[A�
 function tipoPag(x){
   if(x.tb==='n') return x.gas?'utilidades':'mercadoria';
   var c=state.catById[x.cat]; if(x.cat==='emprestimos') return 'emprestimos';
-  return c?c.grupo:'administrativas';
+  return c?(c.grupo==='cmv'?'mercadoria':c.grupo):'administrativas';
 }
 function cardPag(x,h,mostraData){
   var p=x.p, vencida=!p.pago_em&&p.vencimento<h;
